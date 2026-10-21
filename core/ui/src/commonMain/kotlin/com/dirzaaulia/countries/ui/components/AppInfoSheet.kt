@@ -123,7 +123,7 @@ fun AppInfoSheet(
                                         .padding(horizontal = 6.dp, vertical = 2.dp),
                             ) {
                                 Text(
-                                    text = "v1.0.0-internal.20",
+                                    text = "v1.0.0",
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,

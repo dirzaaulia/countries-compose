@@ -137,7 +137,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     debugImplementation(libs.chucker)
     releaseImplementation(libs.chucker.no.op)
-    
+
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -170,7 +170,8 @@ play {
         resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.IGNORE)
     }
     defaultToAppBundles.set(true)
-    track.set("internal")
+    val targetTrack = providers.gradleProperty("track").getOrElse("internal")
+    track.set(targetTrack)
 }
 
 tasks.register("incrementBuildNumber") {
@@ -184,19 +185,20 @@ tasks.register("incrementBuildNumber") {
             versionProps.setProperty("VERSION_BUILD", newBuild.toString())
             versionPropsFile.outputStream().use { versionProps.store(it, "Auto-incremented by build runner") }
             println("🚀 Incremented build number to $newBuild")
-            
+
             val major = versionProps.getProperty("VERSION_MAJOR", "1").toInt()
             val minor = versionProps.getProperty("VERSION_MINOR", "0").toInt()
             val patch = versionProps.getProperty("VERSION_PATCH", "0").toInt()
             val targetTrack = providers.gradleProperty("track").getOrElse("internal")
-            
-            val versionName = when (targetTrack.lowercase()) {
-                "production", "prod" -> "$major.$minor.$patch"
-                "beta" -> "$major.$minor.$patch-beta.$newBuild"
-                "alpha" -> "$major.$minor.$patch-alpha.$newBuild"
-                else -> "$major.$minor.$patch-internal.$newBuild"
-            }
-            
+
+            val versionName =
+                when (targetTrack.lowercase()) {
+                    "production", "prod" -> "$major.$minor.$patch"
+                    "beta" -> "$major.$minor.$patch-beta.$newBuild"
+                    "alpha" -> "$major.$minor.$patch-alpha.$newBuild"
+                    else -> "$major.$minor.$patch-internal.$newBuild"
+                }
+
             val appInfoSheetFile = rootProject.file("core/ui/src/commonMain/kotlin/com/dirzaaulia/countries/ui/components/AppInfoSheet.kt")
             if (appInfoSheetFile.exists()) {
                 val content = appInfoSheetFile.readText()
