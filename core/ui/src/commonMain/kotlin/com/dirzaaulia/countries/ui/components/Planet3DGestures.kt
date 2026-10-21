@@ -30,7 +30,11 @@ suspend fun PointerInputScope.handlePlanetMouseAndTouchGestures(
                 while (true) {
                     val event = awaitPointerEvent()
                     if (event.type == PointerEventType.Scroll) {
-                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                        val delta =
+                            event.changes
+                                .firstOrNull()
+                                ?.scrollDelta
+                                ?.y ?: 0f
                         if (delta != 0f) {
                             val factor = 1.15f.pow(-delta.coerceIn(-3f, 3f))
                             val newZoom = (state.zoom * factor).coerceIn(0.6f, 4.5f)

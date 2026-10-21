@@ -282,7 +282,7 @@ fun AppInfoSheet(
                                 lineHeight = 17.sp,
                             )
                             Button(
-                                onClick = { uriHandler.openUri("https://countries-509405.web.app/privacy") },
+                                onClick = { uriHandler.openUri("https://countries-compose-app.web.app/privacy") },
                                 shape = RoundedCornerShape(Spacing.sm),
                                 modifier = Modifier.align(Alignment.End),
                             ) {
@@ -319,7 +319,7 @@ fun AppInfoSheet(
                                 lineHeight = 17.sp,
                             )
                             Button(
-                                onClick = { uriHandler.openUri("https://countries-509405.web.app/tnc") },
+                                onClick = { uriHandler.openUri("https://countries-compose-app.web.app/tnc") },
                                 shape = RoundedCornerShape(Spacing.sm),
                                 modifier = Modifier.align(Alignment.End),
                             ) {
