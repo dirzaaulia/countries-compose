@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 fun AdaptiveInfoSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     shape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     containerColor: Color = Color(0xF209111E),
     contentColor: Color = Color.White,
@@ -79,7 +79,7 @@ fun AdaptiveInfoSheet(
                         contentColor = contentColor,
                         tonalElevation = tonalElevation,
                     ) {
-                        Column {
+                        Column(modifier = Modifier.fillMaxSize()) {
                             if (dragHandle != null) {
                                 Box(
                                     modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -89,6 +89,7 @@ fun AdaptiveInfoSheet(
                                 }
                             }
                             Column(
+                                modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.Top,
                                 content = content,
                             )

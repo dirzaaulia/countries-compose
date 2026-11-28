@@ -58,7 +58,7 @@ fun FlightRouteHudCard(
     onToggleSupersonic: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickingFor by remember { mutableStateOf<String?>(null) } // "origin" or "destination"
     var searchQuery by remember { mutableStateOf("") }
 

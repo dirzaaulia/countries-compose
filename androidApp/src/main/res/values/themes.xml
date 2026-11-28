@@ -7,8 +7,8 @@
     <style name="Theme.Countries.Starting" parent="Theme.SplashScreen">
         <!-- Background color of the splash screen matching FootballClips -->
         <item name="windowSplashScreenBackground">#050508</item>
-        <!-- Animated vector icon to be displayed -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash_terra</item>
+        <!-- App icon displayed on launch -->
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="windowSplashScreenAnimationDuration">800</item>
         <!-- Post-splash theme -->
         <item name="postSplashScreenTheme">@style/Theme.Countries</item>

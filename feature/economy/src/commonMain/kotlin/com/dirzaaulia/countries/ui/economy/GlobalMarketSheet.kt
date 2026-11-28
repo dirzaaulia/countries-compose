@@ -50,7 +50,7 @@ fun GlobalMarketSheet(
     allMarkets: List<FinancialMarket> = MAJOR_FINANCIAL_MARKETS,
     onFlyToMarket: ((FinancialMarket) -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     val utcMillis = ((currentUtcMillis % 86_400_000L) + 86_400_000L) % 86_400_000L
     val utcHour = utcMillis / 3_600_000.0

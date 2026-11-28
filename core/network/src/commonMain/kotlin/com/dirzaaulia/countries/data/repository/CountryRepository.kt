@@ -204,7 +204,7 @@ class CountryRepositoryImpl : CountryRepository {
     private suspend fun fetchGeoJsonFromCdn(): ByteArray? {
         val mirrors =
             arrayOf(
-                "https://files.fc.dirzaaulia.com/countries/countries.geojson",
+                "https://files.dirzaaulia.com/countries/countries.geojson",
                 "https://files.168.110.196.30.sslip.io/countries/countries.geojson",
                 "https://raw.githubusercontent.com/dirzaaulia/countries-compose/main/composeApp/src/commonMain/composeResources/files/countries.geojson",
             )

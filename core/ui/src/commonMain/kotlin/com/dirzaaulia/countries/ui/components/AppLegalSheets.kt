@@ -28,7 +28,7 @@ import com.dirzaaulia.countries.ui.theme.extendedColors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppPrivacyPolicySheet(onClose: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val uriHandler = LocalUriHandler.current
 
     AdaptiveInfoSheet(
@@ -100,7 +100,7 @@ internal fun AppPrivacyPolicySheet(onClose: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppTermsSheet(onClose: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val uriHandler = LocalUriHandler.current
 
     AdaptiveInfoSheet(

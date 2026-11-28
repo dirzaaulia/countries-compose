@@ -26,7 +26,7 @@ object PlanetTextureProvider {
 
     private val cdnMirrors =
         arrayOf(
-            "https://files.fc.dirzaaulia.com/countries/textures/eyes-v1/",
+            "https://files.dirzaaulia.com/countries/textures/eyes-v1/",
             "https://files.168.110.196.30.sslip.io/countries/textures/eyes-v1/",
         )
 

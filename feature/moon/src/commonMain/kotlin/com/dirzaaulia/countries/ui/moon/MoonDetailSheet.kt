@@ -44,7 +44,7 @@ fun MoonDetailSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     AdaptiveInfoSheet(
         onDismissRequest = onClose,

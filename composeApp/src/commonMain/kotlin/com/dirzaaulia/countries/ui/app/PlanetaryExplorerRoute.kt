@@ -50,6 +50,10 @@ fun PlanetaryExplorerRoute() {
     val marsCamera = rememberGlobeState()
     var activePage by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val installHostState =
+        remember(installManager, scope) {
+            DynamicInstallHostState(installManager, scope)
+        }
 
     LaunchedEffect(controls.currentTimeMillis) {
         models.economy.updateTime(controls.currentTimeMillis)
@@ -80,6 +84,9 @@ fun PlanetaryExplorerRoute() {
             update = { controls = it(controls) },
             onSelectPage = { page -> activePage = page },
             checkFeatureInstalled = { fid -> installManager.isFeatureInstalled(fid) },
+            onRequestFeatureInstall = { fid, title, onSuccess ->
+                installHostState.promptInstall(fid, title, onSuccess)
+            },
         )
     PlanetaryExplorerScreen(
         features = features,
@@ -90,6 +97,7 @@ fun PlanetaryExplorerRoute() {
         marsCamera = marsCamera,
         activePage = activePage,
         actions = actions,
+        installHostState = installHostState,
         installManager = installManager,
     )
 }

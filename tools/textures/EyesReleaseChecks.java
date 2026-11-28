@@ -15,7 +15,7 @@ public final class EyesReleaseChecks {
     private static final HttpClient HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15)).build();
     private static final String[] MIRRORS = {
-        "https://files.fc.dirzaaulia.com/countries/textures/eyes-v1/",
+        "https://files.dirzaaulia.com/countries/textures/eyes-v1/",
         "https://files.168.110.196.30.sslip.io/countries/textures/eyes-v1/"
     };
 
