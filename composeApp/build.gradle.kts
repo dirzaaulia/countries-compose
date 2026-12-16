@@ -67,9 +67,6 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
         }
-        androidUnitTest.dependencies {
-            implementation(libs.junit)
-        }
     }
 }
 

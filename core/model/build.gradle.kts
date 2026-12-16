@@ -14,6 +14,7 @@ kotlin {
         namespace = "com.dirzaaulia.countries.core.model"
         compileSdk = 37
         minSdk = 29
+        withHostTest {}
     }
 
     @OptIn(ExperimentalWasmDsl::class)
@@ -29,6 +30,9 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.datastore.preferences)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

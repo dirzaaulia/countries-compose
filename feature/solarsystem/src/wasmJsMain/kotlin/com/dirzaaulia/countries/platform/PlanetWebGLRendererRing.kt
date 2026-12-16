@@ -2,8 +2,8 @@ package com.dirzaaulia.countries.platform
 
 import com.dirzaaulia.countries.domain.globe.GlobeShaders
 import com.dirzaaulia.countries.domain.globe.Matrix4
-import com.dirzaaulia.countries.domain.globe.Point3D
 import com.dirzaaulia.countries.domain.globe.PlanetaryRingMesh
+import com.dirzaaulia.countries.domain.globe.Point3D
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint16Array
 import org.khronos.webgl.WebGLBuffer

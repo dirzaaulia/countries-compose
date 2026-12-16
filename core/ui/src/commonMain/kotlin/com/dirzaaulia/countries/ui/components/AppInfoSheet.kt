@@ -2,7 +2,6 @@ package com.dirzaaulia.countries.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -39,25 +37,21 @@ import com.dirzaaulia.countries.core.dynamicapi.FeatureInstallManager
 import com.dirzaaulia.countries.ui.theme.Spacing
 import com.dirzaaulia.countries.ui.theme.extendedColors
 
-data class DataSourceAttribution(
-    val name: String,
-    val domain: String,
-    val description: String,
-    val url: String,
-)
+private const val PRIVACY_SUMMARY_TEXT =
+    "1. Zero Personal Data Collection\n" +
+        "TERRA does NOT collect, store, or share any personally identifiable information (PII). No user accounts or advertising identifiers are used.\n\n" +
+        "2. Network Scientific APIs\n" +
+        "Direct requests are made to open scientific APIs (NASA, NOAA, USGS, Open-Meteo, World Bank, REST Countries) to fulfill telemetry data. No personal data is transmitted.\n\n" +
+        "3. Local In-Memory Cache\n" +
+        "Session data is stored temporarily in local memory to reduce bandwidth and is cleared when the app closes."
 
-val APP_DATA_SOURCES =
-    listOf(
-        DataSourceAttribution("REST Countries v5", "restcountries.com", "Country demographics, flags, currencies, languages, & borders.", "https://restcountries.com"),
-        DataSourceAttribution("Open-Meteo Meteorology", "open-meteo.com", "7-day weather forecasts, wind compass, and UV index.", "https://open-meteo.com"),
-        DataSourceAttribution("NOAA Space Weather", "swpc.noaa.gov", "Kp-index, solar wind speed, & 1:1 OVATION auroral model.", "https://www.swpc.noaa.gov"),
-        DataSourceAttribution("USGS Earthquake Hazards", "earthquake.usgs.gov", "Real-time seismic activity, epicenter coordinates, & fault lines.", "https://earthquake.usgs.gov"),
-        DataSourceAttribution("NASA EONET Crisis Tracker", "eonet.gsfc.nasa.gov", "Global natural hazards (wildfires, storms, volcanoes).", "https://eonet.gsfc.nasa.gov"),
-        DataSourceAttribution("World Bank Open Data", "data.worldbank.org", "Macroeconomic GDP, CPI inflation %, & unemployment gauges.", "https://data.worldbank.org"),
-        DataSourceAttribution("CelesTrak / N2YO", "celestrak.org", "ISS, Hubble, & CSS 3D hovering orbit telemetry.", "https://celestrak.org"),
-        DataSourceAttribution("NASA Solar System", "solarsystem.nasa.gov", "Planetary dimensions, atmospheres, and historic probes.", "https://solarsystem.nasa.gov"),
-        DataSourceAttribution("FlagCDN", "flagcdn.com", "High-resolution SVG vector flag graphics.", "https://flagcdn.com"),
-    )
+private const val TERMS_SUMMARY_TEXT =
+    "1. Acceptance of Terms\n" +
+        "By accessing TERRA, you agree to these terms. The app is designed for educational and informational visualization.\n\n" +
+        "2. Scientific Telemetry Disclaimer\n" +
+        "Data is provided 'AS IS' from open scientific sources. Telemetry should not be used for emergency navigation or life-safety decisions.\n\n" +
+        "3. Developer Support\n" +
+        "Voluntary donations via Ko-fi or Saweria support ongoing independent development."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,11 +75,7 @@ fun AppInfoSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = Color(0x99000000),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = Color(0xFF64748B),
-                width = 36.dp,
-                height = 4.dp,
-            )
+            BottomSheetDefaults.DragHandle(color = Color(0xFF64748B), width = 36.dp, height = 4.dp)
         },
     ) {
         LazyColumn(
@@ -97,294 +87,178 @@ fun AppInfoSheet(
                     .padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        ) {
-                            Text(
-                                text = "TERRA",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp,
-                            )
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "v1.0.0",
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
+            item { AppInfoHeader(onClose = onClose) }
 
-                        Text(
-                            text = "App & Developer Info",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+            item { SectionLabel(text = "SUPPORT THE DEVELOPER") }
 
-                    MinimalistCloseButton(onClick = onClose)
-                }
-            }
+            item { SupportDeveloperCard(onOpenUri = uriHandler::openUri) }
+
+            item { SectionLabel(text = "SETTINGS & LEGAL") }
 
             item {
-                Text(
-                    text = "SUPPORT THE DEVELOPER",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                LegalActionRow(
+                    showPrivacyPolicy = showPrivacyPolicy,
+                    showTerms = showTerms,
+                    onManageModules = { showSettings = true },
+                    onTogglePrivacy = {
+                        showPrivacyPolicy = !showPrivacyPolicy
+                        if (showPrivacyPolicy) showTerms = false
+                    },
+                    onToggleTerms = {
+                        showTerms = !showTerms
+                        if (showTerms) showPrivacyPolicy = false
+                    },
                 )
-            }
-
-            item {
-                Surface(
-                    shape = RoundedCornerShape(Spacing.md),
-                    color = MaterialTheme.extendedColors.telemetryBackground,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(Spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        Text(
-                            text = "TERRA is an open-source multiplatform application built by Dirza Aulia. If you enjoy the app, consider supporting development!",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        ) {
-                            Button(
-                                onClick = { uriHandler.openUri("https://dirzaaulia.com") },
-                                shape = RoundedCornerShape(Spacing.sm),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("WEBSITE", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            Button(
-                                onClick = { uriHandler.openUri("https://ko-fi.com/dirzaaulia") },
-                                shape = RoundedCornerShape(Spacing.sm),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF29ABE2)),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("KO-FI", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-
-                            Button(
-                                onClick = { uriHandler.openUri("https://saweria.co/dirzaaulia") },
-                                shape = RoundedCornerShape(Spacing.sm),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE5890A)),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("SAWERIA", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "SETTINGS & LEGAL",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    Button(
-                        onClick = { showSettings = true },
-                        shape = RoundedCornerShape(Spacing.sm),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.weight(1.2f),
-                    ) {
-                        Text("MANAGE MODULES", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            showPrivacyPolicy = !showPrivacyPolicy
-                            if (showPrivacyPolicy) showTerms = false
-                        },
-                        shape = RoundedCornerShape(Spacing.sm),
-                        border = BorderStroke(1.dp, if (showPrivacyPolicy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("PRIVACY", color = if (showPrivacyPolicy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            showTerms = !showTerms
-                            if (showTerms) showPrivacyPolicy = false
-                        },
-                        shape = RoundedCornerShape(Spacing.sm),
-                        border = BorderStroke(1.dp, if (showTerms) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("TERMS", color = if (showTerms) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
             }
 
             if (showPrivacyPolicy) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(Spacing.md),
-                        color = MaterialTheme.extendedColors.telemetryBackground,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            Text(
-                                text = "PRIVACY POLICY",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                            )
-                            Text(
-                                text = "1. Zero Personal Data Collection\nTERRA does NOT collect, store, or share any personally identifiable information (PII). No user accounts or advertising identifiers are used.\n\n2. Network Scientific APIs\nDirect requests are made to open scientific APIs (NASA, NOAA, USGS, Open-Meteo, World Bank, REST Countries) to fulfill telemetry data. No personal data is transmitted.\n\n3. Local In-Memory Cache\nSession data is stored temporarily in local memory to reduce bandwidth and is cleared when the app closes.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                            )
-                            Button(
-                                onClick = { uriHandler.openUri("https://countries-compose-app.web.app/privacy") },
-                                shape = RoundedCornerShape(Spacing.sm),
-                                modifier = Modifier.align(Alignment.End),
-                            ) {
-                                Text("OPEN WEB PRIVACY POLICY", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+                    LegalSummaryCard(
+                        title = "PRIVACY POLICY",
+                        body = PRIVACY_SUMMARY_TEXT,
+                        ctaLabel = "OPEN WEB PRIVACY POLICY",
+                        ctaUrl = "https://countries-compose-app.web.app/privacy",
+                        onOpenUri = uriHandler::openUri,
+                    )
                 }
             }
 
             if (showTerms) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(Spacing.md),
-                        color = MaterialTheme.extendedColors.telemetryBackground,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(Spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            Text(
-                                text = "TERMS & CONDITIONS",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                            )
-                            Text(
-                                text = "1. Acceptance of Terms\nBy accessing TERRA, you agree to these terms. The app is designed for educational and informational visualization.\n\n2. Scientific Telemetry Disclaimer\nData is provided 'AS IS' from open scientific sources. Telemetry should not be used for emergency navigation or life-safety decisions.\n\n3. Developer Support\nVoluntary donations via Ko-fi or Saweria support ongoing independent development.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                            )
-                            Button(
-                                onClick = { uriHandler.openUri("https://countries-compose-app.web.app/tnc") },
-                                shape = RoundedCornerShape(Spacing.sm),
-                                modifier = Modifier.align(Alignment.End),
-                            ) {
-                                Text("OPEN WEB TERMS & CONDITIONS", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
+                    LegalSummaryCard(
+                        title = "TERMS & CONDITIONS",
+                        body = TERMS_SUMMARY_TEXT,
+                        ctaLabel = "OPEN WEB TERMS & CONDITIONS",
+                        ctaUrl = "https://countries-compose-app.web.app/tnc",
+                        onOpenUri = uriHandler::openUri,
+                    )
                 }
             }
 
-            item {
-                Text(
-                    text = "DATA SOURCES & ATTRIBUTION",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                )
-            }
+            item { SectionLabel(text = "DATA SOURCES & ATTRIBUTION") }
 
             items(APP_DATA_SOURCES) { source ->
-                Surface(
-                    shape = RoundedCornerShape(Spacing.sm),
-                    color = MaterialTheme.extendedColors.telemetryBackground,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { uriHandler.openUri(source.url) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(Spacing.sm),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            ) {
-                                Text(
-                                    text = source.name,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = source.domain,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 10.sp,
-                                )
-                            }
-                            Text(
-                                text = source.description,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                            )
-                        }
-                    }
-                }
+                DataSourceAttributionCard(source = source, onOpenUri = uriHandler::openUri)
             }
         }
     }
 
     if (showSettings) {
         AppSettingsSheet(installManager = installManager, onClose = { showSettings = false })
+    }
+}
+
+@Composable
+private fun AppInfoHeader(onClose: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                Text(
+                    text = "TERRA",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                )
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "v1.0.0",
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Text(
+                text = "App & Developer Info",
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        MinimalistCloseButton(onClick = onClose)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.2.sp,
+    )
+}
+
+@Composable
+private fun LegalActionRow(
+    showPrivacyPolicy: Boolean,
+    showTerms: Boolean,
+    onManageModules: () -> Unit,
+    onTogglePrivacy: () -> Unit,
+    onToggleTerms: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Button(
+            onClick = onManageModules,
+            shape = RoundedCornerShape(Spacing.sm),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            modifier = Modifier.weight(1.2f),
+        ) {
+            Text("MANAGE MODULES", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+
+        OutlinedButton(
+            onClick = onTogglePrivacy,
+            shape = RoundedCornerShape(Spacing.sm),
+            border =
+                BorderStroke(
+                    1.dp,
+                    if (showPrivacyPolicy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                ),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = "PRIVACY",
+                color = if (showPrivacyPolicy) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        OutlinedButton(
+            onClick = onToggleTerms,
+            shape = RoundedCornerShape(Spacing.sm),
+            border =
+                BorderStroke(
+                    1.dp,
+                    if (showTerms) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                ),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = "TERMS",
+                color = if (showTerms) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }

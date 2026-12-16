@@ -63,14 +63,20 @@ android {
 
         val targetTrack = providers.gradleProperty("track").getOrElse("internal")
 
-        versionCode = (major * 1_000_000) + (minor * 10_000) + (patch * 100) + buildNumber
+        val ciVersionCode = providers.gradleProperty("VERSION_CODE").orNull?.toIntOrNull()
+        val ciVersionName = providers.gradleProperty("VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
+
+        versionCode =
+            ciVersionCode
+                ?: ((major * 1_000_000) + (minor * 10_000) + (patch * 100) + buildNumber)
         versionName =
-            when (targetTrack.lowercase()) {
-                "production", "prod" -> "$major.$minor.$patch"
-                "beta" -> "$major.$minor.$patch-beta.$buildNumber"
-                "alpha" -> "$major.$minor.$patch-alpha.$buildNumber"
-                else -> "$major.$minor.$patch-internal.$buildNumber"
-            }
+            ciVersionName
+                ?: when (targetTrack.lowercase()) {
+                    "production", "prod" -> "$major.$minor.$patch"
+                    "beta" -> "$major.$minor.$patch-beta.$buildNumber"
+                    "alpha" -> "$major.$minor.$patch-alpha.$buildNumber"
+                    else -> "$major.$minor.$patch-internal.$buildNumber"
+                }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -111,8 +117,12 @@ android {
     buildTypes {
         release {
             optimization {
-                enable = false
+                enable = true
             }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile?.exists() == true) {
                 signingConfig = releaseSigning

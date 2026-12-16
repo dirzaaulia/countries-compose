@@ -9,7 +9,6 @@ import com.dirzaaulia.countries.domain.globe.toDegrees
 import com.dirzaaulia.countries.domain.globe.toRadians
 import com.dirzaaulia.countries.domain.repository.CountryRepository
 import com.dirzaaulia.countries.generated.resources.Res
-import com.dirzaaulia.countries.platform.platformHttpClientEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -34,7 +33,9 @@ private val jsonFormatter =
         coerceInputValues = true
     }
 
-class CountryRepositoryImpl : CountryRepository {
+class CountryRepositoryImpl(
+    private val httpClient: HttpClient,
+) : CountryRepository {
     private var cachedCountries: List<Country>? = null
 
     override suspend fun loadCountries(): List<Country> =
@@ -208,10 +209,9 @@ class CountryRepositoryImpl : CountryRepository {
                 "https://files.168.110.196.30.sslip.io/countries/countries.geojson",
                 "https://raw.githubusercontent.com/dirzaaulia/countries-compose/main/composeApp/src/commonMain/composeResources/files/countries.geojson",
             )
-        val client = HttpClient(platformHttpClientEngine())
         for (url in mirrors) {
             try {
-                val bytes = client.get(url).body<ByteArray>()
+                val bytes = httpClient.get(url).body<ByteArray>()
                 if (bytes.isNotEmpty() && bytes[0].toInt() == 123) return bytes
             } catch (_: Throwable) {
                 // Failover to next mirror

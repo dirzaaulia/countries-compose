@@ -3,8 +3,8 @@ package com.dirzaaulia.countries.platform
 import android.opengl.GLES20
 import com.dirzaaulia.countries.domain.globe.GlobeShaders
 import com.dirzaaulia.countries.domain.globe.Matrix4
-import com.dirzaaulia.countries.domain.globe.Point3D
 import com.dirzaaulia.countries.domain.globe.PlanetaryRingMesh
+import com.dirzaaulia.countries.domain.globe.Point3D
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer

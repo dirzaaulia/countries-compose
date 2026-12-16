@@ -42,12 +42,13 @@ import com.dirzaaulia.countries.ui.quiz.QuizViewModel
 import com.dirzaaulia.countries.ui.satellite.SatelliteViewModel
 import com.dirzaaulia.countries.ui.weather.SpaceWeatherViewModel
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
-import org.koin.compose.viewmodel.dsl.viewModelOf
 import org.koin.core.context.startKoin
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
 
@@ -65,6 +66,11 @@ val networkModule =
             runCatching {
                 HttpClient(platformHttpClientEngine()) {
                     expectSuccess = false
+                    install(HttpTimeout) {
+                        connectTimeoutMillis = 15_000
+                        requestTimeoutMillis = 30_000
+                        socketTimeoutMillis = 20_000
+                    }
                     install(ContentNegotiation) {
                         json(get())
                     }
@@ -72,6 +78,11 @@ val networkModule =
             }.getOrElse {
                 HttpClient {
                     expectSuccess = false
+                    install(HttpTimeout) {
+                        connectTimeoutMillis = 15_000
+                        requestTimeoutMillis = 30_000
+                        socketTimeoutMillis = 20_000
+                    }
                     install(ContentNegotiation) {
                         json(get())
                     }
@@ -95,7 +106,7 @@ val apiModule =
 
 val repositoryModule =
     module {
-        single<CountryRepository> { CountryRepositoryImpl() }
+        single<CountryRepository> { CountryRepositoryImpl(get()) }
         single<EclipseRepository> { EclipseRepositoryImpl(get()) }
         single<HazardRepository> { HazardRepositoryImpl(get()) }
         single<IssRepository> { IssRepositoryImpl(get()) }

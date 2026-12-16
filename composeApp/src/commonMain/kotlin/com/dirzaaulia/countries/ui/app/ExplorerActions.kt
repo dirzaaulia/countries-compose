@@ -1,14 +1,11 @@
 package com.dirzaaulia.countries.ui.app
 
-import com.dirzaaulia.countries.domain.astronomy.FinancialMarket
 import com.dirzaaulia.countries.domain.country.Country
 import com.dirzaaulia.countries.domain.country.ISSTelemetry
 import com.dirzaaulia.countries.domain.country.NasaNaturalEvent
 import com.dirzaaulia.countries.domain.globe.GlobeState
 import com.dirzaaulia.countries.domain.satellite.SatelliteTelemetry
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
-import com.dirzaaulia.countries.domain.tectonic.Earthquake
-import com.dirzaaulia.countries.domain.tectonic.TectonicPlate
 import com.dirzaaulia.countries.platform.currentEpochMillis
 import com.dirzaaulia.countries.ui.comparison.ComparisonViewModel
 import com.dirzaaulia.countries.ui.economy.EconomyViewModel
@@ -22,21 +19,6 @@ import com.dirzaaulia.countries.ui.satellite.SatelliteViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-internal fun ExplorerFeatures.isAnySheetOpen(
-    controls: ExplorerControls,
-    page: Int,
-): Boolean =
-    (selectedCountry != null && globe.showCountryDossier) ||
-        controls.overlay != null ||
-        hazards.selectedHazard != null ||
-        iss.selectedIss != null ||
-        comparison.showComparisonSheet ||
-        comparison.showCountrySelectorForSlot != null ||
-        economy.showTimezoneSheet ||
-        economy.showMarketCard ||
-        tectonic.selectedPlate != null ||
-        tectonic.selectedEarthquake != null
-
 class ExplorerActions(
     val scope: CoroutineScope,
     private val camera: GlobeState,
@@ -48,16 +30,16 @@ class ExplorerActions(
     private val quizVm: QuizViewModel,
     private val flightVm: FlightViewModel,
     private val satelliteVm: SatelliteViewModel,
-    private val comparisonVm: ComparisonViewModel,
-    private val economyVm: EconomyViewModel,
-    private val hazardsVm: HazardsViewModel,
-    private val features: ExplorerFeatures,
+    internal val comparisonVm: ComparisonViewModel,
+    internal val economyVm: EconomyViewModel,
+    internal val hazardsVm: HazardsViewModel,
+    internal val features: ExplorerFeatures,
     private val update: ((ExplorerControls) -> ExplorerControls) -> Unit,
     private val onSelectPage: ((Int) -> Unit)? = null,
     private val checkFeatureInstalled: ((String) -> Boolean)? = null,
     private val onRequestFeatureInstall: ((String, String, () -> Unit) -> Unit)? = null,
 ) {
-    private fun requireFeature(
+    internal fun requireFeature(
         featureId: String,
         title: String,
         action: () -> Unit,
@@ -269,119 +251,4 @@ class ExplorerActions(
         lat: Double,
         lng: Double,
     ) = satelliteVm.calculateNextPassForCountry(lat, lng)
-
-    fun startComparison(
-        countryA: Country,
-        countryB: Country? = null,
-    ) {
-        requireFeature("comparison", "Country Comparison & True Size") {
-            setDossierOpen(false)
-            comparisonVm.startComparison(countryA, countryB)
-            if (countryB != null) {
-                flyTo(countryB.center.lat, countryB.center.lng, 2.2f)
-            }
-        }
-    }
-
-    fun setComparisonCountryA(country: Country) {
-        requireFeature("comparison", "Country Comparison & True Size") {
-            comparisonVm.setCountryA(country)
-        }
-    }
-
-    fun setComparisonCountryB(country: Country) {
-        requireFeature("comparison", "Country Comparison & True Size") {
-            comparisonVm.setCountryB(country)
-            flyTo(country.center.lat, country.center.lng, 2.2f)
-        }
-    }
-
-    fun swapComparisonCountries() {
-        requireFeature("comparison", "Country Comparison & True Size") {
-            comparisonVm.swapCountries()
-            features.comparison.countryA?.let { countryA ->
-                flyTo(countryA.center.lat, countryA.center.lng, 2.2f)
-            }
-        }
-    }
-
-    fun closeComparison() {
-        comparisonVm.setSheetOpen(false)
-    }
-
-    fun selectSlotForCountryPicker(slot: Int?) {
-        comparisonVm.setShowCountrySelectorForSlot(slot)
-    }
-
-    fun toggleTimezoneLayer() {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.toggleTimezoneLayer()
-        }
-    }
-
-    fun toggleMarketCard() {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.toggleMarketCard()
-        }
-    }
-
-    fun toggleMarketLayer() {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.toggleMarketLayer()
-        }
-    }
-
-    fun selectMarket(market: FinancialMarket?) {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.selectMarket(market)
-        }
-    }
-
-    fun flyToMarket(market: FinancialMarket) {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.selectMarket(market)
-            flyTo(market.lat, market.lng, 2.2f)
-        }
-    }
-
-    fun selectMeridian(utcOffset: Int?) {
-        requireFeature("economy", "World Bank & Stock Exchanges") {
-            economyVm.selectMeridian(utcOffset)
-        }
-    }
-
-    fun closeTimezoneSheet() = economyVm.setSheetOpen(false)
-
-    fun updateTimezoneTime(epochMillis: Long) = economyVm.updateTime(epochMillis)
-
-    fun toggleTectonicLayer() {
-        requireFeature("hazards", "Geology Hazards & NASA Crisis") {
-            hazardsVm.toggleTectonicLayer()
-        }
-    }
-
-    fun selectPlate(plate: TectonicPlate?) {
-        requireFeature("hazards", "Geology Hazards & NASA Crisis") {
-            hazardsVm.selectPlate(plate)
-        }
-    }
-
-    fun selectEarthquake(quake: Earthquake?) {
-        requireFeature("hazards", "Geology Hazards & NASA Crisis") {
-            hazardsVm.selectEarthquake(quake)
-        }
-    }
-
-    fun flyToEarthquake(quake: Earthquake) {
-        requireFeature("hazards", "Geology Hazards & NASA Crisis") {
-            hazardsVm.selectEarthquake(quake)
-            flyTo(quake.lat, quake.lng, 2.2f)
-        }
-    }
-
-    fun setMinMagnitude(mag: Double) {
-        requireFeature("hazards", "Geology Hazards & NASA Crisis") {
-            hazardsVm.setMinMagnitude(mag)
-        }
-    }
 }
