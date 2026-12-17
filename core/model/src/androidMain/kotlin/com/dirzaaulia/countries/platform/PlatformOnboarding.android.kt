@@ -1,34 +1,32 @@
 package com.dirzaaulia.countries.platform
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 
 var platformOnboardingContext: Context? = null
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "countries_onboarding_settings")
-private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("key_onboarding_completed")
+private const val PREFS_NAME = "countries_onboarding_settings"
+private const val KEY_ONBOARDING_COMPLETED = "key_onboarding_completed"
+
+@Volatile
+private var cachedCompleted: Boolean? = null
 
 actual fun isFirstLaunchOnboardingCompleted(): Boolean {
+    cachedCompleted?.let { return it }
     val ctx = platformOnboardingContext ?: return false
-    return runBlocking {
-        ctx.dataStore.data
-            .map { prefs -> prefs[KEY_ONBOARDING_COMPLETED] ?: false }
-            .first()
-    }
+    val completed =
+        ctx
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ONBOARDING_COMPLETED, false)
+    cachedCompleted = completed
+    return completed
 }
 
 actual fun markFirstLaunchOnboardingCompleted() {
+    cachedCompleted = true
     val ctx = platformOnboardingContext ?: return
-    runBlocking {
-        ctx.dataStore.edit { prefs ->
-            prefs[KEY_ONBOARDING_COMPLETED] = true
-        }
-    }
+    ctx
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+        .apply()
 }

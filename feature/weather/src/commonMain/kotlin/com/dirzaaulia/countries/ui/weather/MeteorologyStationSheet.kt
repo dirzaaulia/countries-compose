@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.domain.country.Country
 import com.dirzaaulia.countries.domain.country.LiveCountryDetails
+import com.dirzaaulia.countries.platform.PlatformCountryFlag
 import com.dirzaaulia.countries.ui.components.AdaptiveInfoSheet
 import com.dirzaaulia.countries.ui.components.MinimalistCloseButton
 
@@ -73,7 +75,11 @@ fun MeteorologyStationSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(country.flagEmoji, fontSize = 28.sp)
+                            PlatformCountryFlag(
+                                iso2 = country.iso2,
+                                modifier = Modifier.size(32.dp),
+                                contentDescription = "${country.name} flag",
+                            )
                             Column {
                                 Text(
                                     text = "METEOROLOGY STATION",

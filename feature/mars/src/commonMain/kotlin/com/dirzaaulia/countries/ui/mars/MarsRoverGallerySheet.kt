@@ -1,11 +1,5 @@
 package com.dirzaaulia.countries.ui.mars
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -175,23 +169,6 @@ private fun RoverTab(
 }
 
 @Composable
-private fun ShimmerPhotoPlaceholder() {
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val alpha by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.65f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "shimmerAlpha",
-    )
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(Color(0xFF1E293B).copy(alpha = alpha)),
-    )
-}
-
-@Composable
 private fun PhotoGrid(
     photos: List<MarsPhoto>,
     onSelectPhoto: (MarsPhoto) -> Unit,
@@ -213,66 +190,8 @@ private fun PhotoGrid(
                         .clickable { onSelectPhoto(photo) },
                 contentScale = ContentScale.Crop,
                 loading = { ShimmerPhotoPlaceholder() },
-                error = {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(Color(0xFF1E293B)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("📷", fontSize = 18.sp)
-                    }
-                },
+                error = { PhotoErrorPlaceholder(modifier = Modifier.fillMaxSize()) },
             )
         }
-    }
-}
-
-@Composable
-private fun FullScreenPhotoPreview(
-    photo: MarsPhoto,
-    onClose: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text(
-                    text = photo.cameraFullName.uppercase(),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                )
-                Text(
-                    text = "Earth Date: ${photo.earthDate}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                )
-            }
-            MinimalistCloseButton(onClick = onClose)
-        }
-        SubcomposeAsyncImage(
-            model = photo.imgSrc,
-            contentDescription = "Full Screen Mars Photo",
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Spacing.md)),
-            contentScale = ContentScale.Fit,
-            loading = { ShimmerPhotoPlaceholder() },
-            error = {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(240.dp).background(Color(0xFF1E293B)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("📷", fontSize = 24.sp)
-                }
-            },
-        )
     }
 }

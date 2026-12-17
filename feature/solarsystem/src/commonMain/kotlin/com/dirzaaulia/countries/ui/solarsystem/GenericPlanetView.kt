@@ -9,12 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,19 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
+import com.dirzaaulia.countries.data.solarsystem.PlanetTextureProvider
 import com.dirzaaulia.countries.domain.astronomy.AstronomyMath
 import com.dirzaaulia.countries.domain.astronomy.SunPosition
 import com.dirzaaulia.countries.domain.globe.GlobeState
+import com.dirzaaulia.countries.domain.solarsystem.MajorMoon
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.domain.solarsystem.PlanetaryCatalog
 import com.dirzaaulia.countries.domain.solarsystem.PlanetaryFeature
-import com.dirzaaulia.countries.domain.solarsystem.PlanetaryInteriorCatalog
 import com.dirzaaulia.countries.platform.Planet3DPlatformView
+import com.dirzaaulia.countries.platform.PlatformBackHandler
 import com.dirzaaulia.countries.platform.currentEpochMillis
 import com.dirzaaulia.countries.platform.isWasmTarget
 import kotlinx.coroutines.launch
-import kotlin.ranges.coerceIn
 
 @Composable
 fun GenericPlanetView(
@@ -70,7 +67,7 @@ fun GenericPlanetView(
     var showDossier by remember { mutableStateOf(false) }
     var showInterior by remember { mutableStateOf(false) }
     var selectedFeature by remember { mutableStateOf<PlanetaryFeature?>(null) }
-    var selectedMoon by remember { mutableStateOf<com.dirzaaulia.countries.domain.solarsystem.MajorMoon?>(null) }
+    var selectedMoon by remember { mutableStateOf<MajorMoon?>(null) }
 
     // Star twinkle — same animation profile as SolarSystemView
     val starTwinkle by rememberInfiniteTransition(label = "planetStarField")
@@ -82,18 +79,12 @@ fun GenericPlanetView(
         )
 
     var isTextureLoaded by remember(planetId) {
-        mutableStateOf(
-            com.dirzaaulia.countries.data.solarsystem.PlanetTextureProvider
-                .getCachedTexture(planetId) != null,
-        )
+        mutableStateOf(PlanetTextureProvider.getCachedTexture(planetId) != null)
     }
 
-    androidx.compose.runtime.LaunchedEffect(epochMillis, showTimeMachine, state.isDragging) {
+    LaunchedEffect(epochMillis, showTimeMachine, state.isDragging) {
         if (showTimeMachine && !state.isDragging) {
-            val planetRot =
-                com.dirzaaulia.countries.domain.astronomy.AstronomyMath
-                    .calculatePlanetRotationAngle(planetId, epochMillis)
-                    .toFloat()
+            val planetRot = AstronomyMath.calculatePlanetRotationAngle(planetId, epochMillis).toFloat()
             state.snapTo(state.rotationX, planetRot, state.zoom)
         }
     }
@@ -166,10 +157,9 @@ fun GenericPlanetView(
             val canvasCenter = center
             val baseRadius = minOf(size.width, size.height) * 0.38f
             val currentRadius = baseRadius * state.zoom
-            val occludeR2 = currentRadius * currentRadius
             drawDeepSpaceStarfield(
                 starTwinkle = starTwinkle,
-                occludeR2 = occludeR2,
+                occludeR2 = currentRadius * currentRadius,
                 canvasCenter = canvasCenter,
                 canvasSize = size,
                 cameraYaw = state.rotationY,
@@ -196,7 +186,7 @@ fun GenericPlanetView(
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        com.dirzaaulia.countries.platform.PlatformBackHandler {
+        PlatformBackHandler {
             when {
                 showDossier -> showDossier = false
                 showInterior -> showInterior = false
@@ -207,97 +197,34 @@ fun GenericPlanetView(
         }
 
         val isSheetOpen = showDossier || showInterior || selectedFeature != null || selectedMoon != null
-        if (!isSheetOpen && !showTimeMachine && showControlsCard) {
-            PlanetControlsCard(
-                currentMode = inputMode,
-                onClose = onToggleControlsCard,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .navigationBarsPadding()
-                        .padding(start = 16.dp, bottom = 16.dp),
-            )
-        }
+        GenericPlanetHudControls(
+            planetId = planetId,
+            state = state,
+            scope = scope,
+            inputMode = inputMode,
+            isSheetOpen = isSheetOpen,
+            showTimeMachine = showTimeMachine,
+            showControlsCard = showControlsCard,
+            onToggleControlsCard = onToggleControlsCard,
+            onToggleTimeMachine = onToggleTimeMachine,
+            onOpenDossier = { showDossier = true },
+            onOpenInterior = { showInterior = true },
+            onOpenSettings = onOpenSettings,
+            onSelectMoon = { selectedMoon = it },
+        )
 
-        if (!showTimeMachine) {
-            SolarZoomControlHud(
-                zoomScale = state.zoom,
-                onZoomIn = { scope.launch { state.zoomIn() } },
-                onZoomOut = { scope.launch { state.zoomOut() } },
-                onResetZoom = { scope.launch { state.resetZoom() } },
-                onResetCamera = { scope.launch { state.snapTo(0f, 0f, 1f) } },
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 16.dp),
-            )
-
-            PlanetaryActionDock(
-                showTimeMachine = showTimeMachine,
-                onToggleTimeMachine = onToggleTimeMachine,
-                onOpenDossier = { showDossier = true },
-                hasInterior = remember(planetId) { PlanetaryInteriorCatalog.getInteriorForPlanet(planetId) != null },
-                onOpenInterior = { showInterior = true },
-                onOpenSettings = onOpenSettings,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .navigationBarsPadding()
-                        .padding(end = 16.dp, bottom = 16.dp),
-            )
-        }
-
-        if (!showControlsCard && !isSheetOpen) {
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = if (showTimeMachine) 320.dp else 16.dp),
-            ) {
-                MajorMoonsCarousel(
-                    planetId = planetId,
-                    onMoonSelected = { selectedMoon = it },
-                )
-            }
-        }
-
-        if (showDossier) {
-            PlanetaryDossierSheet(
-                planetId = planetId,
-                onClose = { showDossier = false },
-            )
-        }
-
-        if (showInterior) {
-            val interior = remember(planetId) { PlanetaryInteriorCatalog.getInteriorForPlanet(planetId) }
-            if (interior != null) {
-                PlanetaryInteriorSheet(
-                    interior = interior,
-                    onClose = { showInterior = false },
-                )
-            }
-        }
-
-        selectedFeature?.let { feature ->
-            GenericPlanetFeatureSheet(
-                feature = feature,
-                onClose = { selectedFeature = null },
-            )
-        }
-
-        selectedMoon?.let { moon ->
-            MajorMoonDetailSheet(
-                moon = moon,
-                onClose = { selectedMoon = null },
-            )
-        }
-
-        CelestialTextureLoadingOverlay(
+        GenericPlanetSheetsOverlay(
+            planetId = planetId,
             planetName = planet.name,
-            isLoading = !isTextureLoaded,
+            isTextureLoaded = isTextureLoaded,
+            showDossier = showDossier,
+            onCloseDossier = { showDossier = false },
+            showInterior = showInterior,
+            onCloseInterior = { showInterior = false },
+            selectedFeature = selectedFeature,
+            onCloseFeature = { selectedFeature = null },
+            selectedMoon = selectedMoon,
+            onCloseMoon = { selectedMoon = null },
         )
     }
 }

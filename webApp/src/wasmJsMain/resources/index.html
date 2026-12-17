@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Terra - 3D Earth &amp; Solar System</title>
+    <meta name="description" content="Explore Earth, Moon, Mars, and the Solar System in interactive 3D with live ISS tracking, NASA EONET hazards, global weather, and macroeconomics.">
+    <meta property="og:title" content="Terra - 3D Earth & Solar System">
+    <meta property="og:description" content="Interactive 3D planetary globe with live NASA, NOAA, USGS, Open-Meteo, and World Bank telemetry.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://countries-compose-app.web.app/icon-512.png">
+    <meta name="twitter:card" content="summary">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="manifest" href="manifest.json">
@@ -34,14 +40,65 @@
             z-index: 1;
             pointer-events: none;
         }
-        #StartupSplash { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #03060C; color: #e0f2fe; font: 600 14px sans-serif; letter-spacing: 0.14em; transition: opacity 180ms ease; }
-        #StartupSplash.is-hidden { opacity: 0; pointer-events: none; }
+        #StartupSplash {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            background: #050508;
+            color: #e0f2fe;
+            font: 600 13px system-ui, -apple-system, sans-serif;
+            letter-spacing: 0.16em;
+            text-align: center;
+            padding: 24px;
+            transition: opacity 220ms ease;
+        }
+        #StartupSplash.is-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #StartupSplash img {
+            width: 84px;
+            height: 84px;
+            border-radius: 20px;
+            animation: terraPulse 2s ease-in-out infinite;
+        }
+        #SplashNote {
+            font-size: 12px;
+            letter-spacing: 0.04em;
+            color: #94a3b8;
+            max-width: 360px;
+            line-height: 1.5;
+        }
+        @keyframes terraPulse {
+            0%, 100% { transform: scale(1); opacity: 0.92; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
     </style>
 </head>
 <body>
     <canvas id="PlanetCanvas"></canvas>
     <div id="ComposeTarget"></div>
-    <div id="StartupSplash">INITIALIZING GLOBE</div>
+    <div id="StartupSplash">
+        <img src="icon-192.png" alt="Terra logo">
+        <div id="SplashStatus">INITIALIZING 3D GLOBE</div>
+        <div id="SplashNote"></div>
+    </div>
+    <script>
+        (function () {
+            var testCanvas = document.createElement('canvas');
+            var gl = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
+            if (!gl) {
+                document.getElementById('SplashStatus').textContent = 'WEBGL REQUIRED';
+                document.getElementById('SplashNote').textContent =
+                    'Please enable hardware acceleration or open Terra in a modern Chrome, Edge, Firefox, or Safari browser.';
+            }
+        })();
+    </script>
     <script src="countries.js"></script>
 </body>
 </html>

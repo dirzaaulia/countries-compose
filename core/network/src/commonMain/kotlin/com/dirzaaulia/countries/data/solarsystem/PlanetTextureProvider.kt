@@ -4,6 +4,7 @@ import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.platform.platformHttpClientEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,11 @@ object PlanetTextureProvider {
     private val httpClient by lazy {
         HttpClient(platformHttpClientEngine()) {
             expectSuccess = true
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                requestTimeoutMillis = 30_000
+                socketTimeoutMillis = 20_000
+            }
         }
     }
 

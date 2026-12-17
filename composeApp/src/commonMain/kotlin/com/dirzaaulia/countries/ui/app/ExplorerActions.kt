@@ -6,7 +6,6 @@ import com.dirzaaulia.countries.domain.country.NasaNaturalEvent
 import com.dirzaaulia.countries.domain.globe.GlobeState
 import com.dirzaaulia.countries.domain.satellite.SatelliteTelemetry
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
-import com.dirzaaulia.countries.platform.currentEpochMillis
 import com.dirzaaulia.countries.ui.comparison.ComparisonViewModel
 import com.dirzaaulia.countries.ui.economy.EconomyViewModel
 import com.dirzaaulia.countries.ui.flight.FlightViewModel
@@ -34,7 +33,7 @@ class ExplorerActions(
     internal val economyVm: EconomyViewModel,
     internal val hazardsVm: HazardsViewModel,
     internal val features: ExplorerFeatures,
-    private val update: ((ExplorerControls) -> ExplorerControls) -> Unit,
+    internal val update: ((ExplorerControls) -> ExplorerControls) -> Unit,
     private val onSelectPage: ((Int) -> Unit)? = null,
     private val checkFeatureInstalled: ((String) -> Boolean)? = null,
     private val onRequestFeatureInstall: ((String, String, () -> Unit) -> Unit)? = null,
@@ -199,25 +198,6 @@ class ExplorerActions(
             flyTo(hazard.lat, hazard.lng, 2.2f)
         }
     }
-
-    fun scrubStarted() = update { it.copy(isTimeMachineLive = false, isSimulationPlaying = false) }
-
-    fun selectEpoch(epoch: Long) {
-        update { it.copy(currentTimeMillis = epoch, isTimeMachineLive = false) }
-        economyVm.updateTime(epoch)
-    }
-
-    fun resetLive() {
-        val now = currentEpochMillis()
-        update { it.copy(currentTimeMillis = now, isTimeMachineLive = true, isSimulationPlaying = false) }
-        economyVm.updateTime(now)
-    }
-
-    fun toggleSimulationPlayPause() = update { it.copy(isSimulationPlaying = !it.isSimulationPlaying, isTimeMachineLive = false) }
-
-    fun toggleSimulationDirection() = update { it.copy(isReversePlayback = !it.isReversePlayback) }
-
-    fun setSimulationSpeedMultiplier(mult: Float) = update { it.copy(timeMultiplier = mult) }
 
     fun selectHazard(hazard: NasaNaturalEvent?) {
         requireFeature("hazards", "Geology Hazards & NASA Crisis") {

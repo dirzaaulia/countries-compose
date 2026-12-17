@@ -6,7 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FastRewind
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,13 +48,25 @@ fun TimeMachinePlaybackBar(
             border = BorderStroke(1.dp, if (isReverse) Color(0x88EF4444) else Color(0x44FFFFFF)),
             modifier = Modifier.clickable { onToggleDirection() },
         ) {
-            Text(
-                text = if (isReverse) "◄ REV" else "FWD ►",
-                color = if (isReverse) Color(0xFFF87171) else Color(0xFF94A3B8),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+            val dirColor = if (isReverse) Color(0xFFF87171) else Color(0xFF94A3B8)
+            Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = if (isReverse) Icons.Outlined.FastRewind else Icons.Outlined.FastForward,
+                    contentDescription = if (isReverse) "Reverse playback" else "Forward playback",
+                    tint = dirColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = if (isReverse) "REV" else "FWD",
+                    color = dirColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
 
         Surface(
@@ -56,13 +75,25 @@ fun TimeMachinePlaybackBar(
             border = BorderStroke(1.dp, Color(0xFFF59E0B)),
             modifier = Modifier.clickable { onTogglePlayPause() },
         ) {
-            Text(
-                text = if (isPlaying) "❚❚ PAUSE" else "▶ PLAY",
-                color = if (isPlaying) Color.Black else Color(0xFFF59E0B),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+            val playColor = if (isPlaying) Color.Black else Color(0xFFF59E0B)
+            Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = playColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = if (isPlaying) "PAUSE" else "PLAY",
+                    color = playColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
 
         Row(

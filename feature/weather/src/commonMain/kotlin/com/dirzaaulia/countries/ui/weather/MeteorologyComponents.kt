@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.domain.country.DailyForecastItem
 import com.dirzaaulia.countries.ui.components.SemanticIcon
 import com.dirzaaulia.countries.ui.components.UiSymbol
+import com.dirzaaulia.countries.ui.components.uiSymbolFor
 
 @Composable
 internal fun SensorBadge(
@@ -84,14 +85,30 @@ internal fun DailyForecastRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(day.weatherIcon, fontSize = 16.sp)
+                SemanticIcon(
+                    symbol = uiSymbolFor(day.weatherIcon),
+                    contentDescription = day.weatherIcon,
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(16.dp),
+                )
                 if (day.precipitationProb > 0) {
-                    Text(
-                        text = "💧${day.precipitationProb}%",
-                        color = Color(0xFF38BDF8),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        SemanticIcon(
+                            symbol = UiSymbol.Rain,
+                            contentDescription = "Precipitation probability",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = "${day.precipitationProb}%",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
 

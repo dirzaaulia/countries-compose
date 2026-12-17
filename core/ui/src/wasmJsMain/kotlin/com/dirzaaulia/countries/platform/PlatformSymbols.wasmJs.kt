@@ -14,10 +14,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import org.jetbrains.compose.resources.decodeToSvgPainter
 
-private val flagHttpClient by lazy { HttpClient(platformHttpClientEngine()) }
+private val flagHttpClient by lazy {
+    HttpClient(platformHttpClientEngine()) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 15_000
+            requestTimeoutMillis = 30_000
+            socketTimeoutMillis = 20_000
+        }
+    }
+}
 private val flagSvgCache = mutableMapOf<String, ByteArray>()
 
 actual fun platformCountryMarker(iso2: String): String {

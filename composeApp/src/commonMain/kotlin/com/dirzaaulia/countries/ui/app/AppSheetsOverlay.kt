@@ -1,34 +1,24 @@
 package com.dirzaaulia.countries.ui.app
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.dirzaaulia.countries.core.dynamicapi.FeatureInstallManager
 import com.dirzaaulia.countries.domain.astronomy.FinancialMarket
+import com.dirzaaulia.countries.domain.astronomy.MAJOR_FINANCIAL_MARKETS
 import com.dirzaaulia.countries.domain.country.Country
 import com.dirzaaulia.countries.domain.country.LiveCountryDetails
 import com.dirzaaulia.countries.domain.country.NasaNaturalEvent
+import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.domain.tectonic.Earthquake
 import com.dirzaaulia.countries.domain.tectonic.TectonicPlate
 import com.dirzaaulia.countries.ui.comparison.ComparisonUiState
-import com.dirzaaulia.countries.ui.comparison.CountryComparisonSheet
-import com.dirzaaulia.countries.ui.components.MinimalistCloseButton
-import com.dirzaaulia.countries.ui.economy.GlobalMarketSheet
-import com.dirzaaulia.countries.ui.economy.GlobalTimezoneSheet
+import com.dirzaaulia.countries.ui.components.AppInfoSheet
+import com.dirzaaulia.countries.ui.components.AppOnboardingSheet
+import com.dirzaaulia.countries.ui.components.AppSettingsSheet
 import com.dirzaaulia.countries.ui.economy.WorldBankDashboardSheet
-import com.dirzaaulia.countries.ui.hazards.EarthquakeDetailSheet
 import com.dirzaaulia.countries.ui.hazards.NasaCrisisMonitorSheet
-import com.dirzaaulia.countries.ui.hazards.TectonicPlateSheet
 import com.dirzaaulia.countries.ui.hud.CountrySearchSheet
 import com.dirzaaulia.countries.ui.hud.MissionLegendSheet
 import com.dirzaaulia.countries.ui.hud.PlanetaryTimeMachineSheet
-import com.dirzaaulia.countries.ui.solarsystem.SolarSystemView
 import com.dirzaaulia.countries.ui.weather.MeteorologyStationSheet
 import com.dirzaaulia.countries.ui.weather.SpaceWeatherHudCard
 import com.dirzaaulia.countries.ui.weather.SpaceWeatherUiState
@@ -53,9 +43,7 @@ fun AppSheetsOverlay(
     onCloseSettings: () -> Unit = {},
     showOnboardingSheet: Boolean = false,
     onCloseOnboarding: () -> Unit = {},
-    installManager: com.dirzaaulia.countries.core.dynamicapi.FeatureInstallManager =
-        com.dirzaaulia.countries.core.dynamicapi
-            .FeatureInstallManager(),
+    installManager: FeatureInstallManager = FeatureInstallManager(),
     showSpaceWeatherSheet: Boolean = false,
     onCloseSpaceWeather: () -> Unit = {},
     spaceWeatherState: SpaceWeatherUiState = SpaceWeatherUiState(),
@@ -93,7 +81,7 @@ fun AppSheetsOverlay(
     onSelectTimezoneCountry: (Country) -> Unit = {},
     showMarketSheet: Boolean = false,
     activeMarkets: List<FinancialMarket> = emptyList(),
-    markets: List<FinancialMarket> = com.dirzaaulia.countries.domain.astronomy.MAJOR_FINANCIAL_MARKETS,
+    markets: List<FinancialMarket> = MAJOR_FINANCIAL_MARKETS,
     onCloseMarketSheet: () -> Unit = {},
     onFlyToMarket: ((FinancialMarket) -> Unit)? = null,
     selectedPlate: TectonicPlate? = null,
@@ -103,7 +91,7 @@ fun AppSheetsOverlay(
     onFlyToEarthquake: (Earthquake) -> Unit = {},
     showSolarSystem: Boolean = false,
     onCloseSolarSystem: () -> Unit = {},
-    onDiveFromSolarSystem: (com.dirzaaulia.countries.domain.solarsystem.PlanetId, Float, Float) -> Unit = { _, _, _ -> },
+    onDiveFromSolarSystem: (PlanetId, Float, Float) -> Unit = { _, _, _ -> },
 ) {
     if (showLegendSheet && isSheetOpen) {
         MissionLegendSheet(onClose = onCloseLegend)
@@ -143,20 +131,18 @@ fun AppSheetsOverlay(
     }
 
     if (showInfoSheet && isSheetOpen) {
-        com.dirzaaulia.countries.ui.components.AppInfoSheet(
-            onClose = onCloseInfo,
-        )
+        AppInfoSheet(onClose = onCloseInfo)
     }
 
     if (showSettingsSheet && isSheetOpen) {
-        com.dirzaaulia.countries.ui.components.AppSettingsSheet(
+        AppSettingsSheet(
             installManager = installManager,
             onClose = onCloseSettings,
         )
     }
 
     if (showOnboardingSheet && isSheetOpen) {
-        com.dirzaaulia.countries.ui.components.AppOnboardingSheet(
+        AppOnboardingSheet(
             installManager = installManager,
             onCompleteOnboarding = onCloseOnboarding,
         )
@@ -187,83 +173,34 @@ fun AppSheetsOverlay(
         )
     }
 
-    if (showComparisonSheet && isSheetOpen) {
-        CountryComparisonSheet(
-            uiState = comparisonUiState,
-            onClose = onCloseComparison,
-            onSwap = onSwapComparison,
-            onSelectSlotForPicker = onSelectSlotForPicker,
-        )
-    }
-
-    if (showCountrySelectorForSlot != null && isSheetOpen) {
-        CountrySearchSheet(
-            countries = countries,
-            onClose = onCloseCountryPicker,
-            onSelectCountry = onSelectPickerCountry,
-        )
-    }
-
-    if (showTimezoneSheet && selectedMeridianOffset != null && isSheetOpen) {
-        GlobalTimezoneSheet(
-            utcOffset = selectedMeridianOffset,
-            allCountries = countries,
-            onClose = onCloseTimezoneSheet,
-            onSelectCountry = onSelectTimezoneCountry,
-        )
-    }
-
-    if (showMarketSheet && isSheetOpen) {
-        GlobalMarketSheet(
-            activeMarkets = activeMarkets,
-            currentUtcMillis = currentTimeMillis,
-            onClose = onCloseMarketSheet,
-            allMarkets = markets,
-            onFlyToMarket = onFlyToMarket,
-        )
-    }
-
-    if (selectedPlate != null && isSheetOpen) {
-        TectonicPlateSheet(
-            plate = selectedPlate,
-            onClose = onClosePlateSheet,
-        )
-    }
-
-    if (selectedEarthquake != null && isSheetOpen) {
-        EarthquakeDetailSheet(
-            earthquake = selectedEarthquake,
-            onClose = onCloseEarthquakeSheet,
-            onFlyToEpicenter = { _, _ ->
-                onFlyToEarthquake(selectedEarthquake)
-            },
-        )
-    }
-
-    if (showSolarSystem && isSheetOpen) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF020408)),
-        ) {
-            SolarSystemView(
-                currentTimeMillis = currentTimeMillis,
-                onDiveToPlanet = { planetId, pitch, yaw ->
-                    onCloseSolarSystem()
-                    onDiveFromSolarSystem(planetId, pitch, yaw)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 12.dp, end = 16.dp),
-            ) {
-                MinimalistCloseButton(onClick = onCloseSolarSystem)
-            }
-        }
-    }
+    AppSecondarySheetsOverlay(
+        isSheetOpen = isSheetOpen,
+        currentTimeMillis = currentTimeMillis,
+        countries = countries,
+        showComparisonSheet = showComparisonSheet,
+        comparisonUiState = comparisonUiState,
+        onCloseComparison = onCloseComparison,
+        onSwapComparison = onSwapComparison,
+        onSelectSlotForPicker = onSelectSlotForPicker,
+        showCountrySelectorForSlot = showCountrySelectorForSlot,
+        onSelectPickerCountry = onSelectPickerCountry,
+        onCloseCountryPicker = onCloseCountryPicker,
+        showTimezoneSheet = showTimezoneSheet,
+        selectedMeridianOffset = selectedMeridianOffset,
+        onCloseTimezoneSheet = onCloseTimezoneSheet,
+        onSelectTimezoneCountry = onSelectTimezoneCountry,
+        showMarketSheet = showMarketSheet,
+        activeMarkets = activeMarkets,
+        markets = markets,
+        onCloseMarketSheet = onCloseMarketSheet,
+        onFlyToMarket = onFlyToMarket,
+        selectedPlate = selectedPlate,
+        onClosePlateSheet = onClosePlateSheet,
+        selectedEarthquake = selectedEarthquake,
+        onCloseEarthquakeSheet = onCloseEarthquakeSheet,
+        onFlyToEarthquake = onFlyToEarthquake,
+        showSolarSystem = showSolarSystem,
+        onCloseSolarSystem = onCloseSolarSystem,
+        onDiveFromSolarSystem = onDiveFromSolarSystem,
+    )
 }

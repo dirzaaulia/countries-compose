@@ -16,9 +16,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 
-private val flagHttpClient by lazy { HttpClient(platformHttpClientEngine()) }
+private val flagHttpClient by lazy {
+    HttpClient(platformHttpClientEngine()) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 15_000
+            requestTimeoutMillis = 30_000
+            socketTimeoutMillis = 20_000
+        }
+    }
+}
 private val flagBitmapCache = mutableMapOf<String, ImageBitmap>()
 
 actual fun platformCountryMarker(iso2: String): String {

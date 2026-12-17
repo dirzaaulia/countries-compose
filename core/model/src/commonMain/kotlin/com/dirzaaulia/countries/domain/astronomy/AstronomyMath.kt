@@ -6,70 +6,11 @@ import com.dirzaaulia.countries.domain.globe.latLngToCartesian
 import com.dirzaaulia.countries.domain.globe.toDegrees
 import com.dirzaaulia.countries.domain.globe.toRadians
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
-import kotlin.math.acos
+import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
-
-data class SunPosition(
-    val lat: Double,
-    val lng: Double,
-    val vector: Point3D,
-)
-
-data class MoonInfo(
-    val lat: Double,
-    val lng: Double,
-    val phaseAngle: Double,
-    val subsolarLatitude: Double,
-    val librationLatitude: Double,
-    val librationLongitude: Double,
-    val illuminatedFraction: Double,
-    val phaseName: String,
-    val phaseEmoji: String,
-    val distanceKm: Double,
-    val moonAgeDays: Double,
-    val lightTravelSec: Double,
-    val isSupermoon: Boolean,
-    val distancePercent: Float,
-)
-
-data class LunarOrientation(
-    val subsolarLatitude: Double,
-    val librationLatitude: Double,
-    val librationLongitude: Double,
-)
-
-fun calculateLunarOrientation(
-    d: Double,
-    eclipticLng: Double,
-    eclipticLat: Double,
-    argLatitude: Double,
-    sunEclipticLng: Double,
-): LunarOrientation {
-    val meanNode = (125.044 - 0.0529537 * d) % 360.0
-    val iDeg = 1.543
-    val iRad = iDeg.toRadians
-
-    val nodeRad = meanNode.toRadians
-    val eclLngRad = eclipticLng.toRadians
-    val eclLatRad = eclipticLat.toRadians
-
-    val sinSubLat = sin(eclLatRad) * cos(iRad) - cos(eclLatRad) * sin(iRad) * sin(eclLngRad - nodeRad)
-    val subsolarLat = asin(sinSubLat.coerceIn(-1.0, 1.0)).toDegrees
-
-    val libLat = (eclipticLat - subsolarLat) * 0.5
-    val libLng = 5.7 * sin(argLatitude.toRadians)
-
-    return LunarOrientation(
-        subsolarLatitude = subsolarLat,
-        librationLatitude = libLat,
-        librationLongitude = libLng,
-    )
-}
 
 object AstronomyMath {
     fun calculateSunPosition(epochMillis: Long = 1700000000000L): SunPosition {
@@ -259,51 +200,11 @@ object AstronomyMath {
     fun calculateGreatCircleDistance(
         p1: LatLng,
         p2: LatLng,
-    ): Double {
-        val r = 6371.0
-        val dLat = (p2.lat - p1.lat).toRadians
-        val dLng = (p2.lng - p1.lng).toRadians
-        val a = sin(dLat / 2).pow(2) + cos(p1.lat.toRadians) * cos(p2.lat.toRadians) * sin(dLng / 2).pow(2)
-        val c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        return r * c
-    }
+    ): Double = computeGreatCircleDistanceKm(p1, p2)
 
     fun calculateGreatCircleArc(
         from: LatLng,
         to: LatLng,
         steps: Int = 40,
-    ): List<LatLng> {
-        val v1 = latLngToCartesian(from.lat, from.lng, 1.0)
-        val v2 = latLngToCartesian(to.lat, to.lng, 1.0)
-
-        val dot = (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z).coerceIn(-1.0, 1.0)
-        val omega = acos(dot)
-
-        if (omega < 1e-4) return listOf(from, to)
-
-        val sinOmega = sin(omega)
-        val arc = ArrayList<LatLng>(steps + 1)
-
-        for (i in 0..steps) {
-            val t = i.toDouble() / steps
-            val w1 = sin((1.0 - t) * omega) / sinOmega
-            val w2 = sin(t * omega) / sinOmega
-
-            val x = w1 * v1.x + w2 * v2.x
-            val y = w1 * v1.y + w2 * v2.y
-            val z = w1 * v1.z + w2 * v2.z
-
-            val norm = sqrt(x * x + y * y + z * z)
-            val unitX = x / norm
-            val unitY = y / norm
-            val unitZ = z / norm
-
-            val lat = asin(unitY.coerceIn(-1.0, 1.0)).toDegrees
-            val lng = atan2(unitX, unitZ).toDegrees
-
-            arc.add(LatLng(lat, lng))
-        }
-
-        return arc
-    }
+    ): List<LatLng> = computeGreatCircleArcPoints(from, to, steps)
 }
