@@ -28,9 +28,6 @@ kotlin {
             api(compose.animation)
             api(libs.kotlinx.serialization.json)
         }
-        androidMain.dependencies {
-            implementation(libs.androidx.datastore.preferences)
-        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

@@ -2,6 +2,7 @@ package com.dirzaaulia.countries.data.repository
 
 import com.dirzaaulia.countries.data.mars.MarsRoverApiClient
 import com.dirzaaulia.countries.domain.mars.MarsPhoto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -42,7 +43,9 @@ class MarsRoverRepository(
                 val finalModels = domainModels.ifEmpty { getFallbackPhotos(rover, sol) }
                 mutex.withLock { cache[key] = finalModels }
                 finalModels
-            } catch (e: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 val fallbacks = getFallbackPhotos(rover, sol)
                 mutex.withLock { cache[key] = fallbacks }
                 fallbacks

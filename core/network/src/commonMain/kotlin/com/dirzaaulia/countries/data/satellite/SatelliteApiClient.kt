@@ -4,6 +4,7 @@ import com.dirzaaulia.countries.data.iss.IssTelemetryResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 class SatelliteApiClient(
@@ -15,7 +16,9 @@ class SatelliteApiClient(
             val response = client.get("https://api.wheretheiss.at/v1/satellites/$noradId")
             val body = response.bodyAsText()
             json.decodeFromString<IssTelemetryResponse>(body)
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
 }

@@ -139,6 +139,12 @@ android {
 dependencies {
     implementation(project(":composeApp"))
     implementation(project(":core:dynamic-api"))
+    implementation(project(":core:model"))
+    implementation(project(":core:network"))
+    implementation(project(":core:ui"))
+    implementation(project(":feature:solarsystem"))
+    implementation(libs.ktor.client.core)
+    implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.analytics)

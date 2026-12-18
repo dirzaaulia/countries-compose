@@ -54,7 +54,7 @@ actual fun Moon3DPlatformView(
             renderer.setMoonOrientation(phaseAngle, subsolarLatitude, librationLatitude, librationLongitude)
         },
         loadTextures = { renderer -> loadSinglePlanetTexture(PlanetId.MOON, renderer) },
-        textureKey = Triple(phaseAngle, subsolarLatitude, librationLongitude),
+        textureKey = PlanetId.MOON,
         onTextureLoaded = onTextureLoaded,
     )
 }

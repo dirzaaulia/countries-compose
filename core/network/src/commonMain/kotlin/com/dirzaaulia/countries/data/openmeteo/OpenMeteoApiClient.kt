@@ -6,6 +6,7 @@ import com.dirzaaulia.countries.domain.country.HourlyForecastItem
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 data class WeatherResults(
@@ -129,7 +130,9 @@ class OpenMeteoApiClient(
                 dailyForecast = dailyForecast,
                 hourlyForecast = hourlyForecast,
             )
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
     }

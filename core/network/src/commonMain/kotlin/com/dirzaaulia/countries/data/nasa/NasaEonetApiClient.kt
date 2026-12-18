@@ -6,6 +6,7 @@ import com.dirzaaulia.countries.util.sanitizeHtmlEntities
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 class NasaEonetApiClient(
@@ -57,7 +58,9 @@ class NasaEonetApiClient(
                 }
             }
             list
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             emptyList()
         }
 }

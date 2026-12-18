@@ -3,6 +3,7 @@ package com.dirzaaulia.countries.data.worldbank
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.builtins.ListSerializer
@@ -71,7 +72,9 @@ class WorldBankApiClient(
             val url = "https://api.worldbank.org/v2/country/$countryCode/indicator/$indicator?format=json&mrnev=1"
             val response = client.get(url).bodyAsText()
             decodeWorldBankRecords(response).firstOrNull()?.value
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
 
@@ -88,7 +91,9 @@ class WorldBankApiClient(
                     val value = item.value ?: return@mapNotNull null
                     date to value
                 }.reversed()
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             emptyList()
         }
     }

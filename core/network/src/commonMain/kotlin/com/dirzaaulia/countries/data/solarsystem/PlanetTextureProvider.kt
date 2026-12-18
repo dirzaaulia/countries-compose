@@ -2,21 +2,35 @@ package com.dirzaaulia.countries.data.solarsystem
 
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.platform.platformHttpClientEngine
+import com.dirzaaulia.countries.platform.readCachedPlanetTexture
+import com.dirzaaulia.countries.platform.writeCachedPlanetTexture
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /**
  * Universal CDN Texture Provider for 3D Planetary Visualization.
- * Fetches renderer-ready NASA Eyes maps from the versioned Oracle CDN release.
+ * Fetches renderer-ready NASA Eyes maps from the versioned Oracle CDN release,
+ * backed by a thread-safe in-memory cache and platform disk cache for offline startup.
  */
 object PlanetTextureProvider {
+    private val cacheMutex = Mutex()
     private val memoryCache = mutableMapOf<PlanetId, ByteArray>()
+
+    @Volatile
+    private var memorySnapshot: Map<PlanetId, ByteArray> = emptyMap()
+
+    @Volatile
     private var cachedNightTexture: ByteArray? = null
+
+    @Volatile
     private var cachedCloudTexture: ByteArray? = null
 
     private val httpClient by lazy {
@@ -38,47 +52,69 @@ object PlanetTextureProvider {
 
     suspend fun getOrFetchTexture(planetId: PlanetId): ByteArray? =
         withContext(Dispatchers.Default) {
-            val cached = memoryCache[planetId]
-            if (cached != null) return@withContext cached
+            cacheMutex.withLock { memoryCache[planetId] }?.let { return@withContext it }
 
             val filename = resolveTextureFilename(planetId)
+            readCachedPlanetTexture(filename)?.takeIf(::isValidImageBytes)?.let { diskBytes ->
+                cacheMutex.withLock {
+                    memoryCache[planetId] = diskBytes
+                    memorySnapshot = memoryCache.toMap()
+                }
+                return@withContext diskBytes
+            }
+
             val bytes = fetchFromCdn(filename)
             if (bytes != null && isValidImageBytes(bytes)) {
-                memoryCache[planetId] = bytes
+                writeCachedPlanetTexture(filename, bytes)
+                cacheMutex.withLock {
+                    memoryCache[planetId] = bytes
+                    memorySnapshot = memoryCache.toMap()
+                }
             }
             bytes
         }
 
     suspend fun getOrFetchEarthNightTexture(): ByteArray? =
         withContext(Dispatchers.Default) {
-            val cached = cachedNightTexture
-            if (cached != null) return@withContext cached
+            cachedNightTexture?.let { return@withContext it }
+            val filename = "earth_night.jpg"
+            readCachedPlanetTexture(filename)?.takeIf(::isValidImageBytes)?.let { diskBytes ->
+                cacheMutex.withLock { cachedNightTexture = diskBytes }
+                return@withContext diskBytes
+            }
 
-            val bytes = fetchFromCdn("earth_night.jpg")
+            val bytes = fetchFromCdn(filename)
             if (bytes != null && isValidImageBytes(bytes)) {
-                cachedNightTexture = bytes
+                writeCachedPlanetTexture(filename, bytes)
+                cacheMutex.withLock { cachedNightTexture = bytes }
             }
             bytes
         }
 
     suspend fun getOrFetchEarthCloudTexture(): ByteArray? =
         withContext(Dispatchers.Default) {
-            val cached = cachedCloudTexture
-            if (cached != null) return@withContext cached
+            cachedCloudTexture?.let { return@withContext it }
+            val filename = "earth_clouds.jpg"
+            readCachedPlanetTexture(filename)?.takeIf(::isValidImageBytes)?.let { diskBytes ->
+                cacheMutex.withLock { cachedCloudTexture = diskBytes }
+                return@withContext diskBytes
+            }
 
-            val bytes = fetchFromCdn("earth_clouds.jpg")
+            val bytes = fetchFromCdn(filename)
             if (bytes != null && isValidImageBytes(bytes)) {
-                cachedCloudTexture = bytes
+                writeCachedPlanetTexture(filename, bytes)
+                cacheMutex.withLock { cachedCloudTexture = bytes }
             }
             bytes
         }
 
-    fun getCachedTexture(planetId: PlanetId): ByteArray? = memoryCache[planetId]
+    fun getCachedTexture(planetId: PlanetId): ByteArray? = memorySnapshot[planetId]
 
     fun clearCache() {
-        memoryCache.clear()
+        memorySnapshot = emptyMap()
         cachedNightTexture = null
         cachedCloudTexture = null
+        memoryCache.clear()
     }
 
     private fun resolveTextureFilename(planetId: PlanetId): String =

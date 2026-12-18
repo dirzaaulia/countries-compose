@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.core.dynamicapi.FeatureInstallManager
+import com.dirzaaulia.countries.platform.isLiveWallpaperSupported
 import com.dirzaaulia.countries.ui.theme.Spacing
 import com.dirzaaulia.countries.ui.theme.extendedColors
 import kotlinx.coroutines.launch
@@ -118,6 +119,12 @@ fun AppSettingsSheet(
                     }
 
                     MinimalistCloseButton(onClick = onClose)
+                }
+            }
+
+            if (isLiveWallpaperSupported) {
+                item {
+                    LiveWallpaperSettingsCard()
                 }
             }
 

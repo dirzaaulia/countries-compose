@@ -6,6 +6,7 @@ import com.dirzaaulia.countries.platform.currentEpochMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 class ISSTelemetryApiClient(
@@ -24,7 +25,9 @@ class ISSTelemetryApiClient(
             val vis = telemetry.visibility ?: "daylight"
             val ts = telemetry.timestamp ?: (currentEpochMillis() / 1000)
             ISSTelemetry(lat, lng, alt, vel, vis, ts)
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             null
         }
 }
