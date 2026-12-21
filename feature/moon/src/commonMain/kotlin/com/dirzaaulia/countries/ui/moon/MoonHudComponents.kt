@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.domain.astronomy.EclipseEvent
+import com.dirzaaulia.countries.ui.components.SemanticIcon
+import com.dirzaaulia.countries.ui.components.UiSymbol
 
 @Composable
 internal fun MoonEclipseBanner(
@@ -45,13 +47,20 @@ internal fun MoonEclipseBanner(
         ) {
             if (selectedEclipse != null) {
                 EclipseAppearancePreview(selectedEclipse, modifier = Modifier.size(34.dp))
+            } else {
+                SemanticIcon(
+                    symbol = UiSymbol.Moon,
+                    contentDescription = "Eclipse",
+                    tint = Color(0xFF67E8F9),
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Column {
                 val headerText =
                     when {
-                        displayEclipse == null -> "[ECLIPSE] LIVE FEED UNAVAILABLE"
-                        selectedEclipse != null -> "[ECLIPSE DAY] ${displayEclipse.type} ${displayEclipse.kind}"
-                        else -> "[NEXT ECLIPSE] ${displayEclipse.type} ${displayEclipse.kind}"
+                        displayEclipse == null -> "ECLIPSE FEED UNAVAILABLE"
+                        selectedEclipse != null -> "ECLIPSE DAY • ${displayEclipse.type} ${displayEclipse.kind}"
+                        else -> "NEXT ECLIPSE • ${displayEclipse.type} ${displayEclipse.kind}"
                     }
                 Text(
                     text = headerText,

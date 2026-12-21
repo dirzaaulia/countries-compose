@@ -130,9 +130,9 @@ private fun EarthquakeHeader(
 private fun EarthquakeInfoCard(earthquake: Earthquake) {
     val depthLabel =
         when {
-            earthquake.depthKm < 70.0 -> "[SHALLOW] (${earthquake.depthKm} km)"
-            earthquake.depthKm <= 300.0 -> "[INTERMEDIATE] (${earthquake.depthKm} km)"
-            else -> "[DEEP] (${earthquake.depthKm} km)"
+            earthquake.depthKm < 70.0 -> "Shallow (${earthquake.depthKm} km)"
+            earthquake.depthKm <= 300.0 -> "Intermediate (${earthquake.depthKm} km)"
+            else -> "Deep (${earthquake.depthKm} km)"
         }
 
     Surface(

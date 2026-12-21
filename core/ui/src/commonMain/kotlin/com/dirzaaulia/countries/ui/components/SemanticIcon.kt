@@ -88,7 +88,7 @@ fun uiSymbolFor(marker: String): UiSymbol =
         "[FIRE]" -> UiSymbol.Fire
         "[STORM]" -> UiSymbol.Storm
         "[ICE]", "[SNOW]" -> UiSymbol.Ice
-        "[CLEAR]", "[PARTLY]", "[FAIR]" -> UiSymbol.Clear
+        "[CLEAR]", "[PARTLY]", "[FAIR]", "[SUN]" -> UiSymbol.Clear
         "[CLOUD]", "[FOG]" -> UiSymbol.Cloud
         "[RAIN]", "[FLOOD]" -> UiSymbol.Rain
         else -> UiSymbol.Hazard

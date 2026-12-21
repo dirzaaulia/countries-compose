@@ -29,10 +29,13 @@ class TerraLiveWallpaperService : WallpaperService() {
         SensorEventListener,
         SharedPreferences.OnSharedPreferenceChangeListener {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-        private val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        private val rotationSensor: Sensor? =
-            sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
-                ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        private val sensorManager: SensorManager? by lazy {
+            getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        }
+        private val rotationSensor: Sensor? by lazy {
+            sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+                ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        }
         private val rotationMatrix = FloatArray(9)
         private val orientationAngles = FloatArray(3)
 
@@ -52,7 +55,7 @@ class TerraLiveWallpaperService : WallpaperService() {
             val wallRenderer = TerraWallpaperGLRenderer(applicationContext, config)
             renderer = wallRenderer
             glSurfaceView =
-                WallpaperGLSurfaceView(applicationContext, this).apply {
+                WallpaperGLSurfaceView(applicationContext).apply {
                     setEGLContextClientVersion(2)
                     preserveEGLContextOnPause = true
                     setRenderer(wallRenderer)
@@ -70,9 +73,15 @@ class TerraLiveWallpaperService : WallpaperService() {
                 registerSensorsIfEnabled()
                 syncAssetsAndWeather(forceTextures = false)
             } else {
-                sensorManager.unregisterListener(this)
+                sensorManager?.unregisterListener(this)
                 glSurfaceView?.onPause()
             }
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            sensorManager?.unregisterListener(this)
+            glSurfaceView?.onPause()
+            super.onSurfaceDestroyed(holder)
         }
 
         override fun onOffsetsChanged(
@@ -96,7 +105,7 @@ class TerraLiveWallpaperService : WallpaperService() {
             lastLoadedPlanet = updated.planetId
             renderer?.updateConfig(updated)
             if (isVisibleEngine) {
-                sensorManager.unregisterListener(this)
+                sensorManager?.unregisterListener(this)
                 registerSensorsIfEnabled()
             }
             syncAssetsAndWeather(forceTextures = planetChanged)
@@ -124,7 +133,7 @@ class TerraLiveWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             TerraWallpaperPrefs.prefs(applicationContext).unregisterOnSharedPreferenceChangeListener(this)
-            sensorManager.unregisterListener(this)
+            sensorManager?.unregisterListener(this)
             glSurfaceView?.onDestroyView()
             glSurfaceView = null
             renderer = null
@@ -135,7 +144,7 @@ class TerraLiveWallpaperService : WallpaperService() {
         private fun registerSensorsIfEnabled() {
             if (!activeConfig.gyroParallaxEnabled) return
             rotationSensor?.let { sensor ->
-                sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+                sensorManager?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
             }
         }
 
@@ -156,16 +165,19 @@ class TerraLiveWallpaperService : WallpaperService() {
                 }
             }
         }
-    }
 
-    private class WallpaperGLSurfaceView(
-        context: Context,
-        private val engine: WallpaperService.Engine,
-    ) : GLSurfaceView(context) {
-        override fun getHolder(): SurfaceHolder = engine.surfaceHolder
+        private inner class WallpaperGLSurfaceView(
+            context: Context,
+        ) : GLSurfaceView(context) {
+            override fun getHolder(): SurfaceHolder = this@TerraWallpaperEngine.surfaceHolder
 
-        fun onDestroyView() {
-            onDetachedFromWindow()
+            fun onDestroyView() {
+                try {
+                    onDetachedFromWindow()
+                } catch (_: Throwable) {
+                    // Surface may already be released by WallpaperService.
+                }
+            }
         }
     }
 }

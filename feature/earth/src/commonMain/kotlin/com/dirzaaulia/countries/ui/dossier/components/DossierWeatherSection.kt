@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -22,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.domain.country.LiveCountryDetails
+import com.dirzaaulia.countries.ui.components.SemanticIcon
+import com.dirzaaulia.countries.ui.components.uiSymbolFor
 
 @Composable
 fun DossierWeatherSection(
@@ -44,7 +47,12 @@ fun DossierWeatherSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = live.weatherIcon ?: "[SUN]", fontSize = 24.sp)
+                    SemanticIcon(
+                        symbol = uiSymbolFor(live.weatherIcon ?: "[CLEAR]"),
+                        contentDescription = live.weatherDescription ?: "Weather",
+                        tint = Color(0xFF38BDF8),
+                        modifier = Modifier.size(28.dp),
+                    )
                     Column {
                         Text(
                             text = "${live.weatherTempC}°C",

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { Redis } from "@upstash/redis/cloudflare";
+import { fetchFallbackCountry } from "./fallback";
 
 export type Bindings = {
   REST_COUNTRIES_API_KEY?: string;
@@ -21,6 +22,7 @@ export interface HandlerOptions {
 }
 
 const CACHE_SECONDS = 4 * 60 * 60; // 4 hours in Redis
+const FALLBACK_CACHE_SECONDS = 60 * 60; // 1 hour for fallback so v5 auto-recovers
 const EDGE_SECONDS = 15 * 60;      // 15 minutes at Edge CDN
 const UPSTREAM_WINDOW = 10;
 const UPSTREAM_LIMIT = 15;        // Below upstream 20 / 10s ceiling
@@ -86,11 +88,40 @@ export function createCountryApp(options: HandlerOptions = {}) {
       redis = url && token ? new Redis({ url, token }) : null;
     }
 
-    if (!apiKey || !redis) {
-      return c.json({ error: "Country service unavailable" }, 503);
-    }
+    const respondWithFallback = async (reason: string, cacheKey?: string) => {
+      logError("Country middleware using mledoze fallback", code, reason);
+      const fallbackCountry = await fetchFallbackCountry(code, fetcher);
+      if (!fallbackCountry) {
+        return c.json({ error: "Country not found" }, 404);
+      }
+      const body = { data: { objects: [fallbackCountry] } };
+      if (redis && cacheKey) {
+        try {
+          await redis.set(
+            cacheKey,
+            { body, expiresAt: clock() + FALLBACK_CACHE_SECONDS * 1000, source: "fallback" },
+            { ex: FALLBACK_CACHE_SECONDS }
+          );
+        } catch {
+          // Non-fatal: still serve valid fallback data.
+        }
+      }
+      return c.json(body, 200, {
+        "Cache-Control": `public, max-age=${EDGE_SECONDS}, s-maxage=${EDGE_SECONDS}`,
+        "X-Country-Source": "fallback",
+      });
+    };
 
     const key = `country:v5:full:${code}`;
+    if (!apiKey || !redis) {
+      try {
+        return await respondWithFallback("missing-env-or-redis", key);
+      } catch (error: any) {
+        logError("Fallback failed", code, error instanceof Error ? error.name : "UnknownError");
+        return c.json({ error: "Country service unavailable" }, 503);
+      }
+    }
+
     let operation = "cache read";
 
     try {
@@ -99,6 +130,7 @@ export function createCountryApp(options: HandlerOptions = {}) {
       if (cached && cached.expiresAt > clock()) {
         return c.json(cached.body, 200, {
           "Cache-Control": `public, max-age=${EDGE_SECONDS}, s-maxage=${EDGE_SECONDS}`,
+          "X-Country-Source": cached.source === "fallback" ? "fallback" : "upstream-v5",
         });
       }
 
@@ -115,32 +147,43 @@ export function createCountryApp(options: HandlerOptions = {}) {
           );
 
           if (Number(admitted) !== 1) {
-            return c.json({ error: "Country service busy" }, 429);
+            return await respondWithFallback("admission-rate-limited");
           }
 
           const field = code.length === 2 ? "codes.alpha_2" : "codes.alpha_3";
           operation = "upstream request";
-          const upstream = await fetcher(`https://api.restcountries.com/countries/v5/${field}/${code}`, {
-            headers: { Authorization: `Bearer ${apiKey}` },
-            signal: AbortSignal.timeout(8000),
-          });
+          let upstream: Response | null = null;
+          try {
+            upstream = await fetcher(`https://api.restcountries.com/countries/v5/${field}/${code}`, {
+              headers: { Authorization: `Bearer ${apiKey}` },
+              signal: AbortSignal.timeout(8000),
+            });
+          } catch (err: any) {
+            return await respondWithFallback(`upstream-throw:${err?.name ?? "error"}`, key);
+          }
 
-          if (upstream.status === 429) return c.json({ error: "Country service busy" }, 503);
           if (upstream.status === 404) return c.json({ error: "Country not found" }, 404);
-          if (!upstream.ok) return c.json({ error: "Country service unavailable" }, 502);
+          if (!upstream.ok) {
+            return await respondWithFallback(`upstream-status:${upstream.status}`, key);
+          }
 
           operation = "upstream JSON";
           const envelope: any = await upstream.json();
           const country = envelope?.data?.objects?.[0];
-          if (!country) return c.json({ error: "Country not found" }, 404);
+          if (!country) return await respondWithFallback("upstream-empty", key);
 
           const body = { data: { objects: [country] } };
 
           operation = "cache write";
-          await redis!.set(key, { body, expiresAt: clock() + CACHE_SECONDS * 1000 }, { ex: CACHE_SECONDS });
+          await redis!.set(
+            key,
+            { body, expiresAt: clock() + CACHE_SECONDS * 1000, source: "upstream-v5" },
+            { ex: CACHE_SECONDS }
+          );
 
           return c.json(body, 200, {
             "Cache-Control": `public, max-age=${EDGE_SECONDS}, s-maxage=${EDGE_SECONDS}`,
+            "X-Country-Source": "upstream-v5",
           });
         })().finally(() => inflight.delete(key));
 
@@ -155,7 +198,11 @@ export function createCountryApp(options: HandlerOptions = {}) {
         error instanceof Error ? error.name : "UnknownError",
         operation === "upstream admission" ? admissionErrorReason(error) : null
       );
-      return c.json({ error: "Country service unavailable" }, 503);
+      try {
+        return await respondWithFallback(`catch:${operation}`);
+      } catch {
+        return c.json({ error: "Country service unavailable" }, 503);
+      }
     }
   };
 

@@ -41,9 +41,9 @@ internal fun MarketExchangeCard(
 ) {
     val (statusText, statusColor) =
         when (status) {
-            MarketStatus.OPEN -> "[OPEN]" to Color(0xFF10B981)
-            MarketStatus.OPENING_SOON -> "[SOON]" to Color(0xFFF59E0B)
-            MarketStatus.CLOSED -> "[CLOSED]" to Color(0xFF64748B)
+            MarketStatus.OPEN -> "OPEN" to Color(0xFF10B981)
+            MarketStatus.OPENING_SOON -> "SOON" to Color(0xFFF59E0B)
+            MarketStatus.CLOSED -> "CLOSED" to Color(0xFF64748B)
         }
 
     val tzLabel = if (market.utcOffsetHours >= 0) "UTC+${market.utcOffsetHours}" else "UTC${market.utcOffsetHours}"

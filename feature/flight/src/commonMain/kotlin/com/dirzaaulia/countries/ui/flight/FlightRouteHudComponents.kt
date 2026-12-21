@@ -61,7 +61,7 @@ internal fun RouteEndpointsRow(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             SemanticIcon(UiSymbol.Flight, "Flight route", badgeColor, Modifier.size(16.dp))
-            Text(if (isSupersonic) "[SST]" else "[SUB]", color = badgeColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(if (isSupersonic) "SST" else "SUB", color = badgeColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
 
         Column(
@@ -104,7 +104,7 @@ internal fun RouteCountryPickerCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Cancel [X]",
+                    text = "Cancel",
                     color = Color(0xFF94A3B8),
                     fontSize = 11.sp,
                     modifier = Modifier.clickable(onClick = onCancel),
@@ -197,7 +197,7 @@ internal fun FlightRouteActionsRow(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = if (isSupersonic) "[SST] Mach 2.2 Concorde" else "[SUB] Subsonic Airliner",
+                    text = if (isSupersonic) "Mach 2.2 Concorde" else "Subsonic Airliner",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )

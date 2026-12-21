@@ -27,6 +27,7 @@ fun DossierCultureSection(
     currencies: List<String>,
     languages: List<String>,
 ) {
+    if (currencies.isEmpty() && languages.isEmpty()) return
     Spacer(Modifier.height(14.dp))
     DossierSectionTitle("CULTURE")
     if (currencies.isNotEmpty()) {
