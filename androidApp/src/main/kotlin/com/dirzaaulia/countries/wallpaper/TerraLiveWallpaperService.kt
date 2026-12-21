@@ -63,15 +63,16 @@ class TerraLiveWallpaperService : WallpaperService() {
                     onPause()
                 }
             TerraWallpaperPrefs.prefs(applicationContext).registerOnSharedPreferenceChangeListener(this)
-            syncAssetsAndWeather(forceTextures = true)
+            syncAssetsForMode(forceTextures = config.mode == WallpaperMode.CELESTIAL)
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             isVisibleEngine = visible
             if (visible) {
+                renderer?.onVisibilityWake()
                 glSurfaceView?.onResume()
                 registerSensorsIfEnabled()
-                syncAssetsAndWeather(forceTextures = false)
+                syncAssetsForMode(forceTextures = false)
             } else {
                 sensorManager?.unregisterListener(this)
                 glSurfaceView?.onPause()
@@ -100,6 +101,7 @@ class TerraLiveWallpaperService : WallpaperService() {
             key: String?,
         ) {
             val updated = TerraWallpaperPrefs.load(applicationContext)
+            val modeChanged = updated.mode != activeConfig.mode
             val planetChanged = updated.planetId != lastLoadedPlanet
             activeConfig = updated
             lastLoadedPlanet = updated.planetId
@@ -108,7 +110,9 @@ class TerraLiveWallpaperService : WallpaperService() {
                 sensorManager?.unregisterListener(this)
                 registerSensorsIfEnabled()
             }
-            syncAssetsAndWeather(forceTextures = planetChanged)
+            val needTextures =
+                updated.mode == WallpaperMode.CELESTIAL && (planetChanged || modeChanged)
+            syncAssetsForMode(forceTextures = needTextures)
         }
 
         override fun onSensorChanged(event: SensorEvent?) {
@@ -148,20 +152,22 @@ class TerraLiveWallpaperService : WallpaperService() {
             }
         }
 
-        private fun syncAssetsAndWeather(forceTextures: Boolean) {
+        private fun syncAssetsForMode(forceTextures: Boolean) {
             val snapshot = activeConfig
             scope.launch {
-                if (forceTextures) {
+                if (snapshot.mode == WallpaperMode.CELESTIAL && forceTextures) {
                     val textures = TerraWallpaperWeatherSync.loadTextures(snapshot.planetId)
                     if (textures != null) {
                         renderer?.applyLoadedTextures(textures)
                     }
                 }
-                val weatherUpdate = TerraWallpaperWeatherSync.refreshWeatherIfStale(applicationContext, snapshot)
-                if (weatherUpdate != null) {
-                    val refreshed = TerraWallpaperPrefs.load(applicationContext)
-                    activeConfig = refreshed
-                    renderer?.updateConfig(refreshed)
+                if (snapshot.mode == WallpaperMode.ATMOSPHERE) {
+                    val weatherUpdate = TerraWallpaperWeatherSync.refreshWeatherIfStale(applicationContext, snapshot)
+                    if (weatherUpdate != null) {
+                        val refreshed = TerraWallpaperPrefs.load(applicationContext)
+                        activeConfig = refreshed
+                        renderer?.updateConfig(refreshed)
+                    }
                 }
             }
         }

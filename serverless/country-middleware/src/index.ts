@@ -57,9 +57,9 @@ export function createCountryApp(options: HandlerOptions = {}) {
 
   // Health check endpoint
   const handleHealth = (c: any) => {
-    const apiKey = options.apiKey ?? c.env?.REST_COUNTRIES_API_KEY;
-    const redisUrl = c.env?.UPSTASH_REDIS_REST_URL;
-    const redisToken = c.env?.UPSTASH_REDIS_REST_TOKEN;
+    const apiKey = (options.apiKey ?? c.env?.REST_COUNTRIES_API_KEY)?.trim();
+    const redisUrl = c.env?.UPSTASH_REDIS_REST_URL?.trim();
+    const redisToken = c.env?.UPSTASH_REDIS_REST_TOKEN?.trim();
     const hasRedis = Boolean(options.redis || (redisUrl && redisToken));
 
     return c.json(
@@ -80,11 +80,11 @@ export function createCountryApp(options: HandlerOptions = {}) {
     }
     const code = rawCode;
 
-    const apiKey = options.apiKey ?? c.env?.REST_COUNTRIES_API_KEY;
+    const apiKey = (options.apiKey ?? c.env?.REST_COUNTRIES_API_KEY)?.trim();
     let redis = options.redis;
     if (redis === undefined) {
-      const url = c.env?.UPSTASH_REDIS_REST_URL;
-      const token = c.env?.UPSTASH_REDIS_REST_TOKEN;
+      const url = c.env?.UPSTASH_REDIS_REST_URL?.trim();
+      const token = c.env?.UPSTASH_REDIS_REST_TOKEN?.trim();
       redis = url && token ? new Redis({ url, token }) : null;
     }
 
@@ -99,7 +99,7 @@ export function createCountryApp(options: HandlerOptions = {}) {
         try {
           await redis.set(
             cacheKey,
-            { body, expiresAt: clock() + FALLBACK_CACHE_SECONDS * 1000, source: "fallback" },
+            { body, expiresAt: clock() + FALLBACK_CACHE_SECONDS * 1000, source: "fallback", reason },
             { ex: FALLBACK_CACHE_SECONDS }
           );
         } catch {
@@ -109,6 +109,7 @@ export function createCountryApp(options: HandlerOptions = {}) {
       return c.json(body, 200, {
         "Cache-Control": `public, max-age=${EDGE_SECONDS}, s-maxage=${EDGE_SECONDS}`,
         "X-Country-Source": "fallback",
+        "X-Fallback-Reason": reason,
       });
     };
 
@@ -128,10 +129,14 @@ export function createCountryApp(options: HandlerOptions = {}) {
       // 1. Check Redis cache
       const cached: any = await redis.get(key);
       if (cached && cached.expiresAt > clock()) {
-        return c.json(cached.body, 200, {
+        const headers: Record<string, string> = {
           "Cache-Control": `public, max-age=${EDGE_SECONDS}, s-maxage=${EDGE_SECONDS}`,
           "X-Country-Source": cached.source === "fallback" ? "fallback" : "upstream-v5",
-        });
+        };
+        if (cached.source === "fallback" && cached.reason) {
+          headers["X-Fallback-Reason"] = String(cached.reason);
+        }
+        return c.json(cached.body, 200, headers);
       }
 
       // 2. In-flight request deduplication
@@ -153,13 +158,21 @@ export function createCountryApp(options: HandlerOptions = {}) {
           const field = code.length === 2 ? "codes.alpha_2" : "codes.alpha_3";
           operation = "upstream request";
           let upstream: Response | null = null;
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
           try {
             upstream = await fetcher(`https://api.restcountries.com/countries/v5/${field}/${code}`, {
-              headers: { Authorization: `Bearer ${apiKey}` },
-              signal: AbortSignal.timeout(8000),
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                Accept: "application/json",
+                "User-Agent": "TerraCountriesMiddleware/1.0",
+              },
+              signal: controller.signal,
             });
           } catch (err: any) {
             return await respondWithFallback(`upstream-throw:${err?.name ?? "error"}`, key);
+          } finally {
+            clearTimeout(timer);
           }
 
           if (upstream.status === 404) return c.json({ error: "Country not found" }, 404);

@@ -59,10 +59,10 @@ internal fun LiveWallpaperSettingsCard(modifier: Modifier = Modifier) {
                 )
             }
             Text(
-                text = "Fullscreen 60fps 3D Earth, Moon, Mars, or Saturn on your Home & Lock Screen with live sunlight, weather FX, and gyroscope parallax.",
+                text = "Choose Celestial 3D (pure space super wallpaper with Earth, Moon, Mars, or Saturn) or Atmospheric Widget (live weather glass refraction & editorial typography).",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
-                lineHeight = 16.sp,
+                lineHeight = 17.sp,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

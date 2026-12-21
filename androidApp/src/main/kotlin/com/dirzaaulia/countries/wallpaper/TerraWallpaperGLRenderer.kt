@@ -8,13 +8,16 @@ import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.platform.PlanetGLRenderer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.pow
 
 internal class TerraWallpaperGLRenderer(
     context: Context,
     initialConfig: TerraWallpaperConfig,
 ) : GLSurfaceView.Renderer {
     private val planetRenderer = PlanetGLRenderer(context)
-    private val particlesGL = TerraWallpaperParticlesGL()
+    private val spaceGL = TerraWallpaperSpaceGL()
+    private val atmosphereGL = TerraWallpaperAtmosphereGL()
+    private val textOverlayGL = TerraWallpaperTextOverlayGL()
 
     @Volatile private var config: TerraWallpaperConfig = initialConfig
 
@@ -24,8 +27,14 @@ internal class TerraWallpaperGLRenderer(
 
     @Volatile private var targetGyroY = 0f
 
-    private var smoothRotX = 0f
-    private var smoothRotY = 0f
+    @Volatile private var wakeStartMs = 0L
+
+    private var rotX = 0f
+    private var rotY = 0f
+    private var velX = 0f
+    private var velY = 0f
+    private var gyroSmoothX = 0f
+    private var gyroSmoothY = 0f
     private var driftYaw = 0f
     private var viewportW = 1
     private var viewportH = 1
@@ -45,6 +54,11 @@ internal class TerraWallpaperGLRenderer(
             applyPlanetMode(newConfig.planetId)
             updateAstronomy(force = true)
         }
+    }
+
+    fun onVisibilityWake() {
+        wakeStartMs = SystemClock.elapsedRealtime()
+        lastFrameMs = wakeStartMs
     }
 
     fun applyLoadedTextures(textures: LoadedPlanetTextures) {
@@ -74,8 +88,11 @@ internal class TerraWallpaperGLRenderer(
     ) {
         startTimeMs = SystemClock.elapsedRealtime()
         lastFrameMs = startTimeMs
+        wakeStartMs = startTimeMs
         planetRenderer.onSurfaceCreated(gl, eglConfig)
-        particlesGL.initGL()
+        spaceGL.initGL()
+        atmosphereGL.initGL()
+        textOverlayGL.initGL()
         updateAstronomy(force = true)
     }
 
@@ -91,52 +108,94 @@ internal class TerraWallpaperGLRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         val nowMs = SystemClock.elapsedRealtime()
-        val dtSec = ((nowMs - lastFrameMs).coerceIn(1L, 100L)) / 1000f
+        val dtSec = ((nowMs - lastFrameMs).coerceIn(1L, 64L)) / 1000f
         lastFrameMs = nowMs
         val elapsedSec = (nowMs - startTimeMs) / 1000f
-
-        updateAstronomy(force = false)
-
         val current = config
-        if (current.autoRotateEnabled) {
-            driftYaw = (driftYaw + dtSec * 1.4f) % 360f
+
+        val goalGyroX = if (current.gyroParallaxEnabled) targetGyroX else 0f
+        val goalGyroY = if (current.gyroParallaxEnabled) targetGyroY else 0f
+        val gyroLerp = (dtSec * 6.5f).coerceIn(0.05f, 0.35f)
+        gyroSmoothX += (goalGyroX - gyroSmoothX) * gyroLerp
+        gyroSmoothY += (goalGyroY - gyroSmoothY) * gyroLerp
+
+        if (current.mode == WallpaperMode.ATMOSPHERE) {
+            renderAtmosphereMode(elapsedSec, current)
+        } else {
+            renderCelestialMode(gl, nowMs, dtSec, elapsedSec, current)
         }
+    }
 
-        val gyroX = if (current.gyroParallaxEnabled) targetGyroX else 0f
-        val gyroY = if (current.gyroParallaxEnabled) targetGyroY else 0f
-        val swipeYaw = (swipeOffsetX - 0.5f) * 32f
-
-        val baseLat = if (current.planetId == PlanetId.EARTH) -current.city.lat.toFloat() * 0.45f else 0f
-        val baseLng = if (current.planetId == PlanetId.EARTH) -current.city.lng.toFloat() else 0f
-        val targetRotX = (baseLat + gyroX).coerceIn(-65f, 65f)
-        val targetRotY = baseLng + swipeYaw + gyroY + driftYaw
-
-        val lerpFactor = (dtSec * 4.5f).coerceIn(0.05f, 0.35f)
-        smoothRotX += (targetRotX - smoothRotX) * lerpFactor
-        smoothRotY += (targetRotY - smoothRotY) * lerpFactor
-
-        val zoom =
-            when (current.planetId) {
-                PlanetId.SATURN -> 0.88f
-                else -> 1.04f
-            }
-
-        planetRenderer.updateCamera(smoothRotX, smoothRotY, zoom)
-        planetRenderer.onDrawFrame(gl)
-
-        val baseRadius = minOf(viewportW, viewportH).toFloat() * 0.38f * zoom
-        particlesGL.draw(
+    private fun renderAtmosphereMode(
+        elapsedSec: Float,
+        current: TerraWallpaperConfig,
+    ) {
+        atmosphereGL.draw(
             elapsedSec = elapsedSec,
-            parallaxX = (swipeOffsetX - 0.5f) * -0.14f - (gyroY * 0.004f),
-            parallaxY = gyroX * 0.004f,
-            planetRadiusPx = baseRadius,
             viewportW = viewportW,
             viewportH = viewportH,
+            gyroX = gyroSmoothX,
+            gyroY = gyroSmoothY,
             weatherCode = current.weatherCode,
-            showWeatherFx = current.weatherFxEnabled,
-            isEarth = current.planetId == PlanetId.EARTH,
-            isReykjavik = current.city.id == "reykjavik",
+            utcOffsetMinutes = current.city.utcOffsetMinutes,
         )
+        textOverlayGL.draw(
+            config = current,
+            viewportW = viewportW,
+            viewportH = viewportH,
+        )
+    }
+
+    private fun renderCelestialMode(
+        gl: GL10?,
+        nowMs: Long,
+        dtSec: Float,
+        elapsedSec: Float,
+        current: TerraWallpaperConfig,
+    ) {
+        updateAstronomy(force = false)
+        if (current.autoRotateEnabled) {
+            driftYaw = (driftYaw + dtSec * 1.25f) % 360f
+        }
+
+        val swipeYaw = (swipeOffsetX - 0.5f) * 34f
+        val baseLat = if (current.planetId == PlanetId.EARTH) -current.city.lat.toFloat() * 0.45f else 0f
+        val baseLng = if (current.planetId == PlanetId.EARTH) -current.city.lng.toFloat() else 0f
+        val targetX = (baseLat + gyroSmoothX).coerceIn(-65f, 65f)
+        val targetY = baseLng + swipeYaw + gyroSmoothY + driftYaw
+        stepSpringCamera(targetX, targetY, dtSec)
+
+        val wakeFrac = ((nowMs - wakeStartMs).coerceIn(0L, 550L)) / 550f
+        val wakeScale = 0.94f + 0.06f * (1f - (1f - wakeFrac).pow(3))
+        val baseZoom = if (current.planetId == PlanetId.SATURN) 0.88f else 1.04f
+        val zoom = baseZoom * wakeScale
+
+        spaceGL.drawBackground(
+            elapsedSec = elapsedSec,
+            parallaxX = (swipeOffsetX - 0.5f) * -0.18f - (gyroSmoothY * 0.005f),
+            parallaxY = gyroSmoothX * 0.005f,
+            zoom = wakeScale,
+            viewportW = viewportW,
+            viewportH = viewportH,
+        )
+        planetRenderer.updateCamera(rotX, rotY, zoom)
+        planetRenderer.onDrawFrame(gl)
+    }
+
+    private fun stepSpringCamera(
+        targetX: Float,
+        targetY: Float,
+        dtSec: Float,
+    ) {
+        val omega = 7.2f
+        val k = omega * omega
+        val d = 2f * omega
+        val ax = (targetX - rotX) * k - velX * d
+        val ay = (targetY - rotY) * k - velY * d
+        velX += ax * dtSec
+        velY += ay * dtSec
+        rotX += velX * dtSec
+        rotY += velY * dtSec
     }
 
     private fun applyPlanetMode(planetId: PlanetId) {
@@ -173,19 +232,16 @@ internal class TerraWallpaperGLRenderer(
         lastAstroUpdateMs = nowMs
 
         val epoch = System.currentTimeMillis()
-        when (config.planetId) {
-            PlanetId.MOON -> {
-                val info = AstronomyMath.calculateMoonInfo(epoch)
-                planetRenderer.setMoonOrientation(
-                    phaseAngle = info.phaseAngle,
-                    subsolarLatitude = info.subsolarLatitude,
-                    librationLatitude = info.librationLatitude,
-                    librationLongitude = info.librationLongitude,
-                )
-            }
-            else -> {
-                planetRenderer.setSunPosition(AstronomyMath.calculateSunPosition(epoch))
-            }
+        if (config.planetId == PlanetId.MOON) {
+            val info = AstronomyMath.calculateMoonInfo(epoch)
+            planetRenderer.setMoonOrientation(
+                phaseAngle = info.phaseAngle,
+                subsolarLatitude = info.subsolarLatitude,
+                librationLatitude = info.librationLatitude,
+                librationLongitude = info.librationLongitude,
+            )
+        } else {
+            planetRenderer.setSunPosition(AstronomyMath.calculateSunPosition(epoch))
         }
     }
 }
