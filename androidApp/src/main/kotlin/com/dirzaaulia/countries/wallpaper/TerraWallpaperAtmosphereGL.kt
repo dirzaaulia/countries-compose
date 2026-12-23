@@ -16,8 +16,8 @@ internal class TerraWallpaperAtmosphereGL {
     fun initGL() {
         program =
             buildProgram(
-                TerraWallpaperAtmosphereShaders.VERTEX_SHADER,
-                TerraWallpaperAtmosphereShaders.FRAGMENT_SHADER,
+                TerraWallpaperAtmosphereSkyShader.VERTEX_SHADER,
+                TerraWallpaperAtmosphereWeatherShader.FRAGMENT_SHADER,
             )
         quadBuffer = toFloatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
     }
@@ -30,13 +30,14 @@ internal class TerraWallpaperAtmosphereGL {
         gyroY: Float,
         weatherCode: Int,
         utcOffsetMinutes: Int,
+        hourOverride: Float? = null,
     ) {
         if (program == 0) return
         val buf = quadBuffer ?: return
 
         val weatherType = mapWeatherType(weatherCode)
-        val dayFactor = computeDayFactor(utcOffsetMinutes)
-        val lightning = if (weatherType == 3f) computeLightningPulse(elapsedSec) else 0f
+        val dayFactor = computeDayFactor(utcOffsetMinutes, hourOverride)
+        val lightning = if (weatherType == 5f) computeLightningPulse(elapsedSec) else 0f
 
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glDisable(GLES20.GL_BLEND)
@@ -60,25 +61,33 @@ internal class TerraWallpaperAtmosphereGL {
 
     private fun mapWeatherType(weatherCode: Int): Float =
         when (weatherCode) {
-            95, 96, 99 -> 3f
-            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> 2f
-            71, 73, 75, 77, 85, 86 -> 4f
-            1, 2, 3, 45, 48 -> 1f
+            95, 96, 99 -> 5f
+            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> 4f
+            71, 73, 75, 77, 85, 86 -> 6f
+            45, 48 -> 3f
+            3 -> 2f
+            1, 2 -> 1f
             else -> 0f
         }
 
-    private fun computeDayFactor(utcOffsetMinutes: Int): Float {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        cal.add(Calendar.MINUTE, utcOffsetMinutes)
-        val hour = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
+    private fun computeDayFactor(
+        utcOffsetMinutes: Int,
+        hourOverride: Float?,
+    ): Float {
+        val hour =
+            hourOverride ?: run {
+                val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                cal.add(Calendar.MINUTE, utcOffsetMinutes)
+                cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
+            }
         val solar = -cos((hour / 24f) * 2f * PI).toFloat() * 0.5f + 0.5f
         return solar.coerceIn(0f, 1f)
     }
 
     private fun computeLightningPulse(elapsedSec: Float): Float {
-        val t = elapsedSec % 6.8f
-        val pulseA = if (t in 5.80f..5.94f) 1f - ((t - 5.80f) / 0.14f) else 0f
-        val pulseB = if (t in 6.02f..6.18f) 0.65f * (1f - ((t - 6.02f) / 0.16f)) else 0f
+        val t = elapsedSec % 5.4f
+        val pulseA = if (t in 4.40f..4.56f) 1f - ((t - 4.40f) / 0.16f) else 0f
+        val pulseB = if (t in 4.64f..4.82f) 0.72f * (1f - ((t - 4.64f) / 0.18f)) else 0f
         return maxOf(pulseA, pulseB).coerceIn(0f, 1f)
     }
 

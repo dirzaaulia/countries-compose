@@ -22,7 +22,7 @@ internal data class LoadedPlanetTextures(
 )
 
 internal object TerraWallpaperWeatherSync {
-    private const val WEATHER_TTL_MS = 30L * 60L * 1000L
+    const val WEATHER_TTL_MS = 10L * 60L * 1000L
 
     private val json by lazy {
         Json { ignoreUnknownKeys = true }
@@ -31,9 +31,9 @@ internal object TerraWallpaperWeatherSync {
     private val httpClient by lazy {
         HttpClient(platformHttpClientEngine()) {
             install(HttpTimeout) {
-                connectTimeoutMillis = 15_000
-                requestTimeoutMillis = 20_000
-                socketTimeoutMillis = 15_000
+                connectTimeoutMillis = 12_000
+                requestTimeoutMillis = 18_000
+                socketTimeoutMillis = 12_000
             }
         }
     }
@@ -69,25 +69,28 @@ internal object TerraWallpaperWeatherSync {
     suspend fun refreshWeatherIfStale(
         context: Context,
         config: TerraWallpaperConfig,
-    ): Pair<Int, Double>? =
+        force: Boolean = false,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            if (now - config.lastWeatherFetchMillis < WEATHER_TTL_MS && config.lastWeatherFetchMillis > 0L) {
-                return@withContext null
+            if (!force && now - config.lastWeatherFetchMillis < WEATHER_TTL_MS && config.lastWeatherFetchMillis > 0L) {
+                return@withContext false
             }
             try {
-                val weather = weatherClient.fetchWeatherData(config.city.lat, config.city.lng) ?: return@withContext null
+                val weather = weatherClient.fetchWeatherData(config.city.lat, config.city.lng) ?: return@withContext false
                 TerraWallpaperPrefs.saveWeatherCache(
                     context = context,
                     weatherCode = weather.code,
                     tempC = weather.tempC,
+                    humidity = weather.humidity,
+                    windSpeedKmh = weather.windSpeed,
                     fetchedAtMillis = now,
                 )
-                weather.code to weather.tempC
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                null
+                false
             }
         }
 }

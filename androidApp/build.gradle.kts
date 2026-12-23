@@ -62,6 +62,10 @@ android {
         )
 
         val targetTrack = providers.gradleProperty("track").getOrElse("internal")
+        val isNonProd =
+            !targetTrack.equals("production", ignoreCase = true) &&
+                !targetTrack.equals("prod", ignoreCase = true)
+        buildConfigField("Boolean", "IS_NON_PROD", isNonProd.toString())
 
         val ciVersionCode = providers.gradleProperty("VERSION_CODE").orNull?.toIntOrNull()
         val ciVersionName = providers.gradleProperty("VERSION_NAME").orNull?.takeIf { it.isNotBlank() }
@@ -128,6 +132,10 @@ android {
                 signingConfig = releaseSigning
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {

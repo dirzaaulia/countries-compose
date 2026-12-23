@@ -71,12 +71,18 @@ internal class TerraWallpaperTextOverlayGL {
         if (program == 0 || textureId == 0) return
         val buf = quadBuffer ?: return
 
-        val tempRounded = config.tempC.roundToInt()
-        val timeText = formatCityTime(config.city.utcOffsetMinutes)
-        val key = "${config.city.id}|$tempRounded|${config.weatherCode}|$timeText|$viewportW|$viewportH"
+        val utcOffset = TerraWallpaperPrefs.resolveUtcOffsetMinutes(config.city)
+        val tempLabel = formatTemp(config.tempC, config.showDecimalTemp)
+        val hourOverride = config.effectiveHourOverride
+        val timeText = formatDisplayTime(utcOffset, hourOverride)
+        val updatedText = formatUpdatedTime(config.lastWeatherFetchMillis, utcOffset)
+        val wCode = config.effectiveWeatherCode
+        val key =
+            "${config.city.id}|$tempLabel|$wCode|$timeText|$updatedText|" +
+                "${config.humidity}|${config.windSpeedKmh.roundToInt()}|${config.isDemoActive}|$viewportW|$viewportH"
         if (key != cachedKey) {
             cachedKey = key
-            uploadOverlayTexture(config, tempRounded, timeText, viewportW, viewportH)
+            uploadOverlayTexture(config, tempLabel, wCode, timeText, updatedText, viewportW, viewportH)
         }
 
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
@@ -105,8 +111,10 @@ internal class TerraWallpaperTextOverlayGL {
 
     private fun uploadOverlayTexture(
         config: TerraWallpaperConfig,
-        tempRounded: Int,
+        tempLabel: String,
+        weatherCode: Int,
         timeText: String,
+        updatedText: String,
         viewportW: Int,
         viewportH: Int,
     ) {
@@ -114,7 +122,7 @@ internal class TerraWallpaperTextOverlayGL {
         val h = viewportH.coerceIn(640, 2880)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        drawTypography(canvas, config, tempRounded, timeText, w.toFloat(), h.toFloat())
+        drawTypography(canvas, config, tempLabel, weatherCode, timeText, updatedText, w.toFloat(), h.toFloat())
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
         bitmap.recycle()
@@ -123,8 +131,10 @@ internal class TerraWallpaperTextOverlayGL {
     private fun drawTypography(
         canvas: Canvas,
         config: TerraWallpaperConfig,
-        tempRounded: Int,
+        tempLabel: String,
+        weatherCode: Int,
         timeText: String,
+        updatedText: String,
         w: Float,
         h: Float,
     ) {
@@ -132,16 +142,36 @@ internal class TerraWallpaperTextOverlayGL {
         val topY = h * 0.145f
         val unit = w / 1080f
 
-        val eyebrow = newPaint(28f * unit, Color.argb(215, 226, 232, 240), Typeface.DEFAULT_BOLD, 0.16f)
-        val heroTemp = newPaint(192f * unit, Color.WHITE, Typeface.create("sans-serif-thin", Typeface.NORMAL), -0.04f)
-        val condition = newPaint(40f * unit, Color.argb(235, 241, 245, 249), Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.02f)
-        val coords = newPaint(26f * unit, Color.argb(175, 203, 213, 225), Typeface.MONOSPACE, 0.08f)
+        val eyebrow = newPaint(27f * unit, Color.argb(225, 226, 232, 240), Typeface.DEFAULT_BOLD, 0.16f)
+        val heroTemp = newPaint(184f * unit, Color.WHITE, Typeface.create("sans-serif-thin", Typeface.NORMAL), -0.04f)
+        val condition = newPaint(39f * unit, Color.argb(242, 241, 245, 249), Typeface.create("sans-serif-medium", Typeface.NORMAL), 0.02f)
+        val telemetry = newPaint(26f * unit, Color.argb(205, 203, 213, 225), Typeface.create("sans-serif", Typeface.NORMAL), 0.04f)
+        val coords = newPaint(23f * unit, Color.argb(165, 203, 213, 225), Typeface.MONOSPACE, 0.08f)
 
-        canvas.drawText("${config.city.label.uppercase(Locale.US)}  ·  LIVE ATMOSPHERE", cx, topY, eyebrow)
-        canvas.drawText("$tempRounded°", cx + 18f * unit, topY + 178f * unit, heroTemp)
-        canvas.drawText("${weatherLabel(config.weatherCode)}  ·  $timeText", cx, topY + 240f * unit, condition)
-        canvas.drawText(formatCoords(config.city.lat, config.city.lng), cx, topY + 286f * unit, coords)
+        val modeTag = if (TerraWallpaperPrefs.isDevLabEnabled && config.isDemoActive) "DEMO PREVIEW" else "LIVE"
+        val telemetryText =
+            if (TerraWallpaperPrefs.isDevLabEnabled && config.isDemoActive) {
+                "Simulated $timeText  ·  Dev Animation Lab"
+            } else {
+                "H ${config.humidity}%  ·  ${config.windSpeedKmh.roundToInt()} km/h  ·  Updated $updatedText"
+            }
+
+        canvas.drawText("${config.city.label.uppercase(Locale.US)}  ·  $modeTag", cx, topY, eyebrow)
+        canvas.drawText(tempLabel, cx + 16f * unit, topY + 170f * unit, heroTemp)
+        canvas.drawText("${weatherLabel(weatherCode)}  ·  $timeText", cx, topY + 230f * unit, condition)
+        canvas.drawText(telemetryText, cx, topY + 276f * unit, telemetry)
+        canvas.drawText(formatCoords(config.city.lat, config.city.lng), cx, topY + 318f * unit, coords)
     }
+
+    private fun formatTemp(
+        tempC: Double,
+        showDecimal: Boolean,
+    ): String =
+        if (showDecimal) {
+            String.format(Locale.US, "%.1f°", tempC)
+        } else {
+            "${tempC.roundToInt()}°"
+        }
 
     private fun newPaint(
         textSizePx: Float,
@@ -155,11 +185,30 @@ internal class TerraWallpaperTextOverlayGL {
             color = colorInt
             typeface = font
             letterSpacing = spacing
-            setShadowLayer(18f, 0f, 4f, Color.argb(120, 2, 6, 23))
+            setShadowLayer(20f, 0f, 4f, Color.argb(150, 2, 6, 23))
         }
 
-    private fun formatCityTime(utcOffsetMinutes: Int): String {
+    private fun formatDisplayTime(
+        utcOffsetMinutes: Int,
+        hourOverride: Float?,
+    ): String {
+        if (hourOverride != null) {
+            val h = hourOverride.toInt().coerceIn(0, 23)
+            val m = ((hourOverride - h) * 60f).roundToInt().coerceIn(0, 59)
+            return String.format(Locale.US, "%02d:%02d", h, m)
+        }
         val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        cal.add(Calendar.MINUTE, utcOffsetMinutes)
+        return String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+    }
+
+    private fun formatUpdatedTime(
+        fetchedAtMillis: Long,
+        utcOffsetMinutes: Int,
+    ): String {
+        if (fetchedAtMillis <= 0L) return "--:--"
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        cal.timeInMillis = fetchedAtMillis
         cal.add(Calendar.MINUTE, utcOffsetMinutes)
         return String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
     }
@@ -192,27 +241,14 @@ internal class TerraWallpaperTextOverlayGL {
         val vs =
             compile(
                 GLES20.GL_VERTEX_SHADER,
-                """
-                attribute vec2 a_Pos;
-                attribute vec2 a_Uv;
-                varying vec2 v_Uv;
-                void main() {
-                    v_Uv = a_Uv;
-                    gl_Position = vec4(a_Pos, 0.0, 1.0);
-                }
-                """.trimIndent(),
+                "attribute vec2 a_Pos; attribute vec2 a_Uv; varying vec2 v_Uv; " +
+                    "void main(){ v_Uv = a_Uv; gl_Position = vec4(a_Pos, 0.0, 1.0); }",
             )
         val fs =
             compile(
                 GLES20.GL_FRAGMENT_SHADER,
-                """
-                precision mediump float;
-                varying vec2 v_Uv;
-                uniform sampler2D u_Tex;
-                void main() {
-                    gl_FragColor = texture2D(u_Tex, v_Uv);
-                }
-                """.trimIndent(),
+                "precision mediump float; varying vec2 v_Uv; uniform sampler2D u_Tex; " +
+                    "void main(){ gl_FragColor = texture2D(u_Tex, v_Uv); }",
             )
         return GLES20.glCreateProgram().also { prog ->
             GLES20.glAttachShader(prog, vs)

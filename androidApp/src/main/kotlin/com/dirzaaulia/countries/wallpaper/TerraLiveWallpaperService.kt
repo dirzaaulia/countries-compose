@@ -12,8 +12,11 @@ import android.view.SurfaceHolder
 import com.dirzaaulia.countries.platform.platformApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class TerraLiveWallpaperService : WallpaperService() {
@@ -38,9 +41,18 @@ class TerraLiveWallpaperService : WallpaperService() {
         }
         private val rotationMatrix = FloatArray(9)
         private val orientationAngles = FloatArray(3)
+        private val cacheKeys =
+            setOf(
+                TerraWallpaperPrefs.KEY_WEATHER_CODE,
+                TerraWallpaperPrefs.KEY_TEMP_C,
+                TerraWallpaperPrefs.KEY_HUMIDITY,
+                TerraWallpaperPrefs.KEY_WIND_KMH,
+                TerraWallpaperPrefs.KEY_LAST_FETCH,
+            )
 
         private var glSurfaceView: WallpaperGLSurfaceView? = null
         private var renderer: TerraWallpaperGLRenderer? = null
+        private var weatherLoopJob: Job? = null
         private var activeConfig: TerraWallpaperConfig = TerraWallpaperPrefs.load(applicationContext)
         private var lastLoadedPlanet = activeConfig.planetId
         private var isVisibleEngine = false
@@ -72,14 +84,18 @@ class TerraLiveWallpaperService : WallpaperService() {
                 renderer?.onVisibilityWake()
                 glSurfaceView?.onResume()
                 registerSensorsIfEnabled()
-                syncAssetsForMode(forceTextures = false)
+                startWeatherLoop()
             } else {
+                weatherLoopJob?.cancel()
+                weatherLoopJob = null
                 sensorManager?.unregisterListener(this)
                 glSurfaceView?.onPause()
             }
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            weatherLoopJob?.cancel()
+            weatherLoopJob = null
             sensorManager?.unregisterListener(this)
             glSurfaceView?.onPause()
             super.onSurfaceDestroyed(holder)
@@ -106,13 +122,15 @@ class TerraLiveWallpaperService : WallpaperService() {
             activeConfig = updated
             lastLoadedPlanet = updated.planetId
             renderer?.updateConfig(updated)
+            if (key in cacheKeys) return
             if (isVisibleEngine) {
                 sensorManager?.unregisterListener(this)
                 registerSensorsIfEnabled()
+                startWeatherLoop()
             }
             val needTextures =
                 updated.mode == WallpaperMode.CELESTIAL && (planetChanged || modeChanged)
-            syncAssetsForMode(forceTextures = needTextures)
+            syncAssetsForMode(forceTextures = needTextures, forceWeather = key == TerraWallpaperPrefs.KEY_CITY_JSON)
         }
 
         override fun onSensorChanged(event: SensorEvent?) {
@@ -136,6 +154,8 @@ class TerraLiveWallpaperService : WallpaperService() {
         ) = Unit
 
         override fun onDestroy() {
+            weatherLoopJob?.cancel()
+            weatherLoopJob = null
             TerraWallpaperPrefs.prefs(applicationContext).unregisterOnSharedPreferenceChangeListener(this)
             sensorManager?.unregisterListener(this)
             glSurfaceView?.onDestroyView()
@@ -152,21 +172,40 @@ class TerraLiveWallpaperService : WallpaperService() {
             }
         }
 
-        private fun syncAssetsForMode(forceTextures: Boolean) {
+        private fun startWeatherLoop() {
+            weatherLoopJob?.cancel()
+            if (activeConfig.mode != WallpaperMode.ATMOSPHERE || activeConfig.isDemoActive) return
+            weatherLoopJob =
+                scope.launch {
+                    while (isActive) {
+                        val updated = TerraWallpaperWeatherSync.refreshWeatherIfStale(applicationContext, activeConfig)
+                        if (updated) {
+                            val refreshed = TerraWallpaperPrefs.load(applicationContext)
+                            activeConfig = refreshed
+                            renderer?.updateConfig(refreshed)
+                        }
+                        delay(TerraWallpaperWeatherSync.WEATHER_TTL_MS)
+                    }
+                }
+        }
+
+        private fun syncAssetsForMode(
+            forceTextures: Boolean,
+            forceWeather: Boolean = false,
+        ) {
             val snapshot = activeConfig
             scope.launch {
                 if (snapshot.mode == WallpaperMode.CELESTIAL && forceTextures) {
-                    val textures = TerraWallpaperWeatherSync.loadTextures(snapshot.planetId)
-                    if (textures != null) {
+                    TerraWallpaperWeatherSync.loadTextures(snapshot.planetId)?.let { textures ->
                         renderer?.applyLoadedTextures(textures)
                     }
                 }
-                if (snapshot.mode == WallpaperMode.ATMOSPHERE) {
-                    val weatherUpdate = TerraWallpaperWeatherSync.refreshWeatherIfStale(applicationContext, snapshot)
-                    if (weatherUpdate != null) {
-                        val refreshed = TerraWallpaperPrefs.load(applicationContext)
-                        activeConfig = refreshed
-                        renderer?.updateConfig(refreshed)
+                if (snapshot.mode == WallpaperMode.ATMOSPHERE && !snapshot.isDemoActive) {
+                    val refreshed = TerraWallpaperWeatherSync.refreshWeatherIfStale(applicationContext, snapshot, force = forceWeather)
+                    if (refreshed) {
+                        val latest = TerraWallpaperPrefs.load(applicationContext)
+                        activeConfig = latest
+                        renderer?.updateConfig(latest)
                     }
                 }
             }

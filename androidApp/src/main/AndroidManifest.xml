@@ -47,6 +47,12 @@
             android:exported="true"
             android:label="Terra 3D Wallpaper Settings"
             android:theme="@style/Theme.Countries" />
+
+        <activity
+            android:name=".wallpaper.TerraWallpaperLabActivity"
+            android:exported="false"
+            android:label="Terra Wallpaper Animation Lab"
+            android:theme="@style/Theme.Countries" />
     </application>
 
 </manifest>

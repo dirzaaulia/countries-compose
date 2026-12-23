@@ -136,8 +136,9 @@ internal class TerraWallpaperGLRenderer(
             viewportH = viewportH,
             gyroX = gyroSmoothX,
             gyroY = gyroSmoothY,
-            weatherCode = current.weatherCode,
-            utcOffsetMinutes = current.city.utcOffsetMinutes,
+            weatherCode = current.effectiveWeatherCode,
+            utcOffsetMinutes = TerraWallpaperPrefs.resolveUtcOffsetMinutes(current.city),
+            hourOverride = current.effectiveHourOverride,
         )
         textOverlayGL.draw(
             config = current,

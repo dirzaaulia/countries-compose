@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -36,14 +37,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dirzaaulia.countries.domain.solarsystem.PlanetId
 import com.dirzaaulia.countries.platform.platformApplicationContext
+import kotlinx.coroutines.launch
 import android.graphics.Color as AndroidColor
 
 class TerraWallpaperSettingsActivity : ComponentActivity() {
@@ -57,12 +61,7 @@ class TerraWallpaperSettingsActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF38BDF8))) {
                 TerraWallpaperSettingsScreen(
-                    initialConfig = remember { TerraWallpaperPrefs.load(applicationContext) },
-                    onSelectMode = { TerraWallpaperPrefs.setMode(applicationContext, it) },
-                    onSelectPlanet = { TerraWallpaperPrefs.setPlanet(applicationContext, it) },
-                    onSelectCity = { TerraWallpaperPrefs.setCity(applicationContext, it) },
-                    onToggleGyro = { TerraWallpaperPrefs.setGyroParallax(applicationContext, it) },
-                    onToggleAutoRotate = { TerraWallpaperPrefs.setAutoRotate(applicationContext, it) },
+                    onOpenDevLab = { startActivity(Intent(this, TerraWallpaperLabActivity::class.java)) },
                     onApplyWallpaper = ::launchLiveWallpaperPicker,
                 )
             }
@@ -83,12 +82,7 @@ class TerraWallpaperSettingsActivity : ComponentActivity() {
             try {
                 startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             } catch (_: ActivityNotFoundException) {
-                Toast
-                    .makeText(
-                        this,
-                        "Live wallpaper picker is not available on this device.",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                Toast.makeText(this, "Live wallpaper picker is not available on this device.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -96,15 +90,23 @@ class TerraWallpaperSettingsActivity : ComponentActivity() {
 
 @Composable
 private fun TerraWallpaperSettingsScreen(
-    initialConfig: TerraWallpaperConfig,
-    onSelectMode: (WallpaperMode) -> Unit,
-    onSelectPlanet: (PlanetId) -> Unit,
-    onSelectCity: (String) -> Unit,
-    onToggleGyro: (Boolean) -> Unit,
-    onToggleAutoRotate: (Boolean) -> Unit,
+    onOpenDevLab: () -> Unit,
     onApplyWallpaper: () -> Unit,
 ) {
-    var config by remember { mutableStateOf(initialConfig) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var config by remember { mutableStateOf(TerraWallpaperPrefs.load(context)) }
+    var recentCities by remember { mutableStateOf(TerraWallpaperPrefs.loadRecentCities(context)) }
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    val refreshWeather: () -> Unit = {
+        scope.launch {
+            isRefreshing = true
+            TerraWallpaperWeatherSync.refreshWeatherIfStale(context, config, force = true)
+            config = TerraWallpaperPrefs.load(context)
+            isRefreshing = false
+        }
+    }
 
     Column(
         modifier =
@@ -118,44 +120,58 @@ private fun TerraWallpaperSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         WallpaperSettingsHeader()
+        if (TerraWallpaperPrefs.isDevLabEnabled) {
+            DevAnimationLabBanner(onOpenDevLab)
+        }
         WallpaperModeSelector(config.mode) { mode ->
-            config = config.copy(mode = mode)
-            onSelectMode(mode)
+            TerraWallpaperPrefs.setMode(context, mode)
+            config = TerraWallpaperPrefs.load(context)
         }
         if (config.mode == WallpaperMode.CELESTIAL) {
             CelestialSettingsSection(
                 config = config,
+                recentCities = recentCities,
                 onSelectPlanet = {
+                    TerraWallpaperPrefs.setPlanet(context, it)
                     config = config.copy(planetId = it)
-                    onSelectPlanet(it)
                 },
-                onSelectCity = {
-                    config = config.copy(city = it)
-                    onSelectCity(it.id)
+                onSelectCity = { city ->
+                    TerraWallpaperPrefs.selectCity(context, city)
+                    config = TerraWallpaperPrefs.load(context)
+                    recentCities = TerraWallpaperPrefs.loadRecentCities(context)
                 },
                 onToggleGyro = {
+                    TerraWallpaperPrefs.setGyroParallax(context, it)
                     config = config.copy(gyroParallaxEnabled = it)
-                    onToggleGyro(it)
                 },
                 onToggleAutoRotate = {
+                    TerraWallpaperPrefs.setAutoRotate(context, it)
                     config = config.copy(autoRotateEnabled = it)
-                    onToggleAutoRotate(it)
                 },
             )
         } else {
             AtmosphereSettingsSection(
                 config = config,
-                onSelectCity = {
-                    config = config.copy(city = it)
-                    onSelectCity(it.id)
+                recentCities = recentCities,
+                isRefreshing = isRefreshing,
+                onRefreshNow = refreshWeather,
+                onSelectCity = { city ->
+                    TerraWallpaperPrefs.selectCity(context, city)
+                    config = TerraWallpaperPrefs.load(context)
+                    recentCities = TerraWallpaperPrefs.loadRecentCities(context)
+                    refreshWeather()
                 },
                 onToggleGyro = {
+                    TerraWallpaperPrefs.setGyroParallax(context, it)
                     config = config.copy(gyroParallaxEnabled = it)
-                    onToggleGyro(it)
+                },
+                onToggleDecimalTemp = {
+                    TerraWallpaperPrefs.setShowDecimalTemp(context, it)
+                    config = config.copy(showDecimalTemp = it)
                 },
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Button(
             onClick = onApplyWallpaper,
             shape = RoundedCornerShape(14.dp),
@@ -170,25 +186,42 @@ private fun TerraWallpaperSettingsScreen(
 @Composable
 private fun WallpaperSettingsHeader() {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("TERRA OS EXPERIENCE", color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text("Live Wallpaper", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
-            text = "TERRA OS EXPERIENCE",
-            color = Color(0xFF38BDF8),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
-        )
-        Text(
-            text = "Live Wallpaper",
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = "Pure deep-space Celestial 3D super wallpaper or Atmospheric glass-refraction weather widget at 60fps.",
+            text = "Pure deep-space Celestial 3D super wallpaper or Atmospheric weather widget with live Open-Meteo telemetry.",
             color = Color(0xFF94A3B8),
             fontSize = 13.sp,
             lineHeight = 18.sp,
         )
+    }
+}
+
+@Composable
+private fun DevAnimationLabBanner(onOpen: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0x22F59E0B),
+        border = BorderStroke(1.dp, Color(0x66FBBF24)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("INTERNAL TEST ONLY", color = Color(0xFFFBBF24), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                text = "Preview all 8 atmospheric weather animations, 4 Celestial 3D planets, and the 24h solar slider fullscreen.",
+                color = Color(0xFFFEF3C7),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+            OutlinedButton(
+                onClick = onOpen,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xAAFBBF24)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("OPEN DEV ANIMATION LAB", color = Color(0xFFFDE68A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
@@ -200,16 +233,9 @@ private fun WallpaperModeSelector(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WallpaperSectionLabel("WALLPAPER MODE")
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            WallpaperSelectionChip("Celestial 3D", selectedMode == WallpaperMode.CELESTIAL) {
-                onSelect(WallpaperMode.CELESTIAL)
-            }
-            WallpaperSelectionChip("Atmospheric Widget", selectedMode == WallpaperMode.ATMOSPHERE) {
-                onSelect(WallpaperMode.ATMOSPHERE)
-            }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WallpaperSelectionChip("Celestial 3D", selectedMode == WallpaperMode.CELESTIAL) { onSelect(WallpaperMode.CELESTIAL) }
+            WallpaperSelectionChip("Atmospheric Widget", selectedMode == WallpaperMode.ATMOSPHERE) { onSelect(WallpaperMode.ATMOSPHERE) }
         }
     }
 }
@@ -218,8 +244,9 @@ private fun WallpaperModeSelector(
 @Composable
 private fun CelestialSettingsSection(
     config: TerraWallpaperConfig,
+    recentCities: List<WallpaperCity>,
     onSelectPlanet: (PlanetId) -> Unit,
-    onSelectCity: (WallpaperCityPreset) -> Unit,
+    onSelectCity: (WallpaperCity) -> Unit,
     onToggleGyro: (Boolean) -> Unit,
     onToggleAutoRotate: (Boolean) -> Unit,
 ) {
@@ -227,20 +254,14 @@ private fun CelestialSettingsSection(
         WallpaperSectionLabel("CELESTIAL BODY")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TerraWallpaperPrefs.SUPPORTED_PLANETS.forEach { planet ->
-                WallpaperSelectionChip(
-                    label = planet.name.lowercase().replaceFirstChar { it.uppercase() },
-                    selected = config.planetId == planet,
-                    onClick = { onSelectPlanet(planet) },
-                )
+                WallpaperSelectionChip(planet.name.lowercase().replaceFirstChar { it.uppercase() }, config.planetId == planet) {
+                    onSelectPlanet(planet)
+                }
             }
         }
         if (config.planetId == PlanetId.EARTH) {
-            WallpaperSectionLabel("EARTH FOCUS REGION")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TerraWallpaperPrefs.CITY_PRESETS.forEach { city ->
-                    WallpaperSelectionChip(city.label, config.city.id == city.id) { onSelectCity(city) }
-                }
-            }
+            WallpaperSectionLabel("EARTH FOCUS CITY")
+            WallpaperCitySearchSection(config.city, recentCities, onSelectCity)
         }
         WallpaperSectionLabel("MOTION")
         WallpaperToggleCard("Gyroscope 3D Tilt", "Spring-damped orbital parallax", config.gyroParallaxEnabled, onToggleGyro)
@@ -248,35 +269,23 @@ private fun CelestialSettingsSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AtmosphereSettingsSection(
     config: TerraWallpaperConfig,
-    onSelectCity: (WallpaperCityPreset) -> Unit,
+    recentCities: List<WallpaperCity>,
+    isRefreshing: Boolean,
+    onRefreshNow: () -> Unit,
+    onSelectCity: (WallpaperCity) -> Unit,
     onToggleGyro: (Boolean) -> Unit,
+    onToggleDecimalTemp: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        WallpaperSectionLabel("CITY & LIVE WEATHER (OPEN-METEO)")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            TerraWallpaperPrefs.CITY_PRESETS.forEach { city ->
-                WallpaperSelectionChip(city.label, config.city.id == city.id) { onSelectCity(city) }
-            }
-        }
-        WallpaperSectionLabel("INTERACTION")
+        WallpaperSectionLabel("LIVE WEATHER & TELEMETRY")
+        LiveWeatherTelemetryCard(config, isRefreshing, onRefreshNow)
+        WallpaperSectionLabel("CITY SEARCH (GLOBAL · OPEN-METEO)")
+        WallpaperCitySearchSection(config.city, recentCities, onSelectCity)
+        WallpaperSectionLabel("DISPLAY & INTERACTION")
+        WallpaperToggleCard("Show Decimal Temp (0.1°)", "Display exact tenths like 31.2°", config.showDecimalTemp, onToggleDecimalTemp)
         WallpaperToggleCard("Gyroscope Depth Parallax", "Shifts sky, clouds & reflections with tilt", config.gyroParallaxEnabled, onToggleGyro)
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0x1E0EA5E9),
-            border = BorderStroke(1.dp, Color(0x4438BDF8)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = "Refractive raindrops on glass, volumetric clouds, sunbeams, aurora, and bokeh snow automatically sync with your selected city's live weather and local time.",
-                color = Color(0xFFBAE6FD),
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                modifier = Modifier.padding(14.dp),
-            )
-        }
     }
 }
